@@ -12,11 +12,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=singing-ranking-1">
+  <link rel="stylesheet" href="styles.css?v=history-no-filters-1">
   <script src="config.js"></script>
   <script defer src="songlist-core.js?v=20261017-kana-index-1"></script>
   <script defer src="songlist-practice.js?v=20261024-history-time-1"></script>
-  <script defer src="app.js?v=history-list-first-1"></script>
+  <script defer src="app.js?v=history-no-filters-1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -169,7 +169,6 @@
           </div>
           <small>履歴を更新すると、この曲のキー設定にも追加されます。</small>
         </fieldset></div><p id="history-error" class="form-error hidden" role="alert"></p><div class="modal-actions"><button id="history-edit-cancel" class="button button-outline hidden" type="button">修正をやめる</button><button id="history-save" class="button button-green" type="submit">1回として記録</button></div></details>
-      <div class="history-filters"><label class="field"><span>曲で絞り込み</span><select id="history-song-filter"></select></label><label class="field"><span>月で絞り込み</span><input id="history-month" type="month"></label><button id="history-clear-month" class="button button-outline" type="button">月をクリア</button></div>
       <p id="history-summary" class="history-summary" role="status"></p><p id="history-legacy-note" class="subtle hidden">これまでの「最後に歌った日」は1回分として表示します。それ以前の回数や当時のキーは記録されていません。</p>
       <ul id="history-records" class="history-records"></ul><button id="history-more" class="button button-outline hidden" type="button">さらに表示</button>
     </form>

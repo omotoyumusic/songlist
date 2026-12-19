@@ -17,6 +17,7 @@
   let editorPractice = null;
   let historyEditing = null;
   let historyLimit = 100;
+  let historySongId = '';
   let drafts;
   try { drafts = Core.draftStore(window.localStorage); }
   catch (_) { drafts = Core.draftStore({ get length() { throw new Error('Storage unavailable'); }, setItem() { throw new Error('Storage unavailable'); } }); }
@@ -1675,8 +1676,7 @@
   }
   function openHistory(songId='') {
     if (!personalView() || loadState !== 'ready') return;
-    $('#history-song-filter').innerHTML = '<option value="">すべての曲</option>' + historyOptions(songId);
-    $('#history-month').value = '';
+    historySongId = songId;
     $('#history-add-song').innerHTML = historyOptions(songId || songs[0]?.id);
     historyLimit = 100; resetHistoryForm(); renderHistory();
     if (!$('#history-dialog').open) $('#history-dialog').showModal();
@@ -1720,8 +1720,7 @@
     fillHistoryPreset();
   }
   function renderHistory() {
-    const songId = $('#history-song-filter').value, month = $('#history-month').value;
-    const records = songs.flatMap((song) => Practice.get(song).history.map((record) => ({song,record}))).filter(({song,record}) => (!songId || song.id === songId) && (!month || record.date.startsWith(month))).sort((a,b) => Practice.compareRecordsNewestFirst(a.record,b.record) || collator.compare(a.song.artist,b.song.artist) || collator.compare(a.song.title,b.song.title) || a.record.id.localeCompare(b.record.id));
+    const records = songs.flatMap((song) => Practice.get(song).history.map((record) => ({song,record}))).filter(({song,record}) => !historySongId || song.id === historySongId).sort((a,b) => Practice.compareRecordsNewestFirst(a.record,b.record) || collator.compare(a.song.artist,b.song.artist) || collator.compare(a.song.title,b.song.title) || a.record.id.localeCompare(b.record.id));
     $('#history-summary').textContent = records.length + '回の記録・' + new Set(records.map((r) => r.record.date)).size + '日・' + new Set(records.map((r) => r.song.id)).size + '曲';
     $('#history-legacy-note').classList.toggle('hidden', !records.some(({record}) => record.legacy));
     $('#history-records').innerHTML = records.length ? records.slice(0,historyLimit).map(({song,record}) => {
@@ -1796,9 +1795,6 @@
     $('#review-period').addEventListener('change',renderReview);
     $('#review-month').addEventListener('change',renderReview);
     $('#review-months').addEventListener('click',(event) => { const button = event.target.closest('[data-review-month]'); if (!button) return; $('#review-period').value = 'month'; $('#review-month').value = button.dataset.reviewMonth; renderReview(); $('#review-month').focus(); });
-    $('#history-song-filter').addEventListener('change',() => { historyLimit=100; renderHistory(); });
-    $('#history-month').addEventListener('change',() => { historyLimit=100; renderHistory(); });
-    $('#history-clear-month').addEventListener('click',() => { $('#history-month').value=''; historyLimit=100; renderHistory(); });
     $('#history-more').addEventListener('click',() => { historyLimit+=100; renderHistory(); });
     $('#history-form').addEventListener('submit',saveHistoryRecord);
     $('#history-entry').addEventListener('toggle',() => { if (!$('#history-entry').open && historyEditing) resetHistoryForm(); });

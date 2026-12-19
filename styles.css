@@ -351,8 +351,6 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .preset-editor .subtle { line-height: 1.8; }
 .preset-editor :focus-visible, .preset-switcher :focus-visible, .history-link:focus-visible, .search-menu-button:focus-visible { outline: 3px solid #8bcba0; outline-offset: 2px; }
 .history-modal { width: min(720px,calc(100vw - 24px)); }
-.history-filters { display: grid; grid-template-columns: minmax(0,1fr) 150px auto; gap: 10px; align-items: end; }
-.history-filters .button { min-height: 44px; padding-inline: 10px; }
 .history-summary { color: #315d41; font-size: 14px; font-weight: 600; margin-top: 22px; }
 .history-records { max-height: 320px; overflow: auto; list-style: none; margin: 12px 0; padding: 0; border-block: 1px solid #dfe9e2; scrollbar-width: thin; }
 .history-record { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0; border-bottom: 1px solid #e5eee8; }
@@ -376,8 +374,6 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   .card-details .preset-switcher button { min-height: 44px; padding-inline: 14px; font-size: 13px; }
   .card-search-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
   .card-search-actions .button { min-height: 44px; padding-inline: 12px; font-size: 12px; }
-  .history-filters { grid-template-columns: minmax(0,1fr) auto; }
-  .history-filters .field:first-child { grid-column: 1 / -1; }
   .history-record { flex-wrap: wrap; }
   .history-record-actions { margin-left: auto; }
   .preset-editor-head, .preset-editor-row { grid-template-columns: minmax(0,1fr) 66px 52px; gap: 6px; }

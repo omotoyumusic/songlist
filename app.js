@@ -1853,7 +1853,7 @@
   function setKanaCurrent(group) {
     $('#kana-index').querySelectorAll('button').forEach((button) => {
       const row = kanaRows.find(([initial, letters]) => initial === button.dataset.kanaRow && letters.includes(group));
-      if (button.dataset.kana === group || row) button.setAttribute('aria-current','location');
+      if (row) button.setAttribute('aria-current','location');
       else button.removeAttribute('aria-current');
     });
   }
@@ -1869,13 +1869,6 @@
     kanaNavigation.enabled = loadState === 'ready' && list.length > 0 && alphabetical && !recoveryMode && Boolean(user || sharedListMode);
     const titleOrder = $('#sort-mode').value === 'title';
     nav.setAttribute('aria-label',(titleOrder ? '曲名' : 'アーティスト名') + 'の五十音インデックス');
-    nav.querySelectorAll('button[data-kana]').forEach((button) => {
-      const available = kanaNavigation.targets.has(button.dataset.kana);
-      button.setAttribute('aria-controls',mobileLayout.matches ? 'mobile-song-list' : 'song-list');
-      button.setAttribute('aria-disabled',String(!available));
-      button.setAttribute('aria-label',kanaLabel(button.dataset.kana) + (available ? 'へ移動' : '：該当する曲なし'));
-      button.tabIndex = available ? 0 : -1;
-    });
     nav.querySelectorAll('button[data-kana-row]').forEach((button) => {
       const row = kanaRows.find(([initial]) => initial === button.dataset.kanaRow);
       const available = row && [...row[1]].some((letter) => kanaNavigation.targets.has(letter));
@@ -2007,15 +2000,10 @@
   }
   function setupKanaIndex() {
     const nav=$('#kana-index');
-    const expanded = kanaRows.map(([, letters]) => {
-      const characters = [...letters];
-      return characters.map((group) => '<button type="button" data-kana="'+group+'" aria-controls="mobile-song-list">'+group+'</button>').join('') + '<span aria-hidden="true"></span>'.repeat(5-characters.length);
-    }).join('');
-    nav.innerHTML='<div class="kana-index-letters">'+expanded+'</div>' + kanaRows.map(([group]) => '<button type="button" data-kana-row="'+group+'" aria-controls="mobile-song-list">'+group+'</button>').join('');
+    nav.innerHTML = kanaRows.map(([group]) => '<button type="button" data-kana-row="' + group + '" aria-controls="mobile-song-list">' + group + '</button>').join('');
     nav.addEventListener('pointerdown',(event) => {
       if (!kanaNavigation.enabled || !event.isPrimary || event.button!==0) return;
       event.preventDefault();
-      nav.classList.remove('keyboard-mode');
       kanaNavigation.dragging=true; kanaNavigation.pointerId=event.pointerId;
       kanaNavigation.pointGroup=''; kanaNavigation.jumpedGroup='';
       nav.setPointerCapture(event.pointerId); nav.classList.add('is-dragging');
@@ -2029,22 +2017,23 @@
     nav.addEventListener('pointercancel',() => finishKanaGesture(false));
     nav.addEventListener('lostpointercapture',() => finishKanaGesture(false));
     nav.addEventListener('click',(event) => {
-      const button=event.target.closest('button[data-kana],button[data-kana-row]');
+      const button=event.target.closest('button[data-kana-row]');
       if (!button || !kanaNavigation.enabled || (event.detail!==0 && Date.now()<kanaNavigation.suppressedUntil) || button.getAttribute('aria-disabled')==='true') return;
-      jumpKana(button.dataset.kana || button.dataset.kanaRow,true);
+      const row = kanaRows.find(([initial]) => initial === button.dataset.kanaRow);
+      const group = [...(row?.[1] || '')].find((letter) => kanaNavigation.targets.has(letter));
+      if (group) jumpKana(group,true);
     });
     nav.addEventListener('keydown',(event) => {
       if (!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
-      nav.classList.add('keyboard-mode');
-      const buttons=[...nav.querySelectorAll('button[data-kana][aria-disabled="false"]')];
+      const buttons = [...nav.querySelectorAll('button[data-kana-row][aria-disabled="false"]')];
       if (!buttons.length) return;
       event.preventDefault();
-      const current=buttons.indexOf(document.activeElement);
-      const next=event.key==='Home' ? 0 : event.key==='End' ? buttons.length-1 : Math.max(0,Math.min(buttons.length-1,current+(['ArrowDown','ArrowRight'].includes(event.key) ? 1 : -1)));
-      buttons[next].focus({preventScroll:true}); jumpKana(buttons[next].dataset.kana,true);
-    });
-    nav.addEventListener('focusout',(event) => {
-      if (!nav.contains(event.relatedTarget)) nav.classList.remove('keyboard-mode');
+      const current = buttons.indexOf(document.activeElement);
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : Math.max(0, Math.min(buttons.length - 1, current + (['ArrowDown','ArrowRight'].includes(event.key) ? 1 : -1)));
+      buttons[next].focus({preventScroll:true});
+      const row = kanaRows.find(([initial]) => initial === buttons[next].dataset.kanaRow);
+      const group = [...(row?.[1] || '')].find((letter) => kanaNavigation.targets.has(letter));
+      if (group) jumpKana(group,true);
     });
     window.addEventListener('scroll',scheduleKanaLayout,{passive:true});
     $('#song-list').addEventListener('scroll',scheduleKanaLayout,{passive:true});

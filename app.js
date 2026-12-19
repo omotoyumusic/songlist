@@ -1683,9 +1683,31 @@
   }
   function fillHistoryPreset(record=null) {
     const song = songs.find((s) => s.id === $('#history-add-song').value);
+    const fields = $('#history-new-preset');
+    fields.disabled = true;
+    fields.classList.add('hidden');
+    $('#history-new-name').value = '';
     if (!song) { $('#history-add-preset').innerHTML = ''; return; }
     const practice = Practice.get(song);
-    $('#history-add-preset').innerHTML = (record ? '<option value="$keep" selected>記録済みのキーを保持</option>' : '') + practice.presets.map((p) => '<option value="' + escapeHtml(p.id) + '"' + (!record && p.id === practice.activePresetId ? ' selected' : '') + '>' + escapeHtml(p.name + ' (' + signed(p.transpose) + ') / ' + (sungKey({key:song.key,transpose:p.transpose}) || 'キー未設定')) + '</option>').join('');
+    $('#history-add-preset').innerHTML = (record ? '<option value="$keep" selected>記録済みのキーを保持</option>' : '') + practice.presets.map((p) => '<option value="' + escapeHtml(p.id) + '"' + (!record && p.id === practice.activePresetId ? ' selected' : '') + '>' + escapeHtml(p.name + ' (' + signed(p.transpose) + ') / ' + (sungKey({key:song.key,transpose:p.transpose}) || 'キー未設定')) + '</option>').join('')
+      + (record ? '<option value="$new" data-new-preset>＋ 新しいキー設定を登録</option>' : '');
+    if (record) {
+      const shift = $('#history-new-shift');
+      shift.innerHTML = Array.from({length:49}, (_, index) => {
+        const transpose = index - 24;
+        const key = sungKey({key:song.key, transpose});
+        return '<option value="' + transpose + '">' + signed(transpose) + (key ? ' / ' + escapeHtml(key) : '') + '</option>';
+      }).join('');
+      shift.value = String(Practice.shift(record.transpose ?? song.transpose));
+    }
+  }
+
+  function showHistoryPresetFields() {
+    const creating = $('#history-add-preset').selectedOptions[0]?.hasAttribute('data-new-preset');
+    const fields = $('#history-new-preset');
+    fields.disabled = !creating;
+    fields.classList.toggle('hidden', !creating);
+    $('#history-error').classList.add('hidden');
   }
   function resetHistoryForm() {
     historyEditing = null;
@@ -1720,7 +1742,24 @@
       const practice = Practice.get(song), old = practice.history.find((r) => r.id === historyEditing.recordId);
       if (!old || song.id !== historyEditing.songId) return showError($('#history-error'),'この記録は変更されています。一覧から開き直してください。');
       const presetId = $('#history-add-preset').value;
-      const preset = practice.presets.find((p) => p.id === presetId);
+      let preset = practice.presets.find((p) => p.id === presetId);
+      if ($('#history-add-preset').selectedOptions[0]?.hasAttribute('data-new-preset')) {
+        const rawShift = $('#history-new-shift').value;
+        const transpose = Number(rawShift);
+        if (!rawShift || !Number.isInteger(transpose) || Math.abs(transpose) > 24) {
+          return showError($('#history-error'),'移調を−24〜＋24から選んでください。');
+        }
+        const name = $('#history-new-name').value.trim() || '移調 ' + signed(transpose);
+        preset = practice.presets.find((p) => Core.identity(p.name) === Core.identity(name));
+        if (preset && preset.transpose !== transpose) {
+          return showError($('#history-error'),'同じ名前で異なる移調が登録されています。設定名を変更してください。');
+        }
+        if (!preset) {
+          if (practice.presets.length >= 20) return showError($('#history-error'),'キー設定は1曲につき20件まで保存できます。');
+          preset = {id:crypto.randomUUID(), name, transpose};
+          practice.presets.push(preset);
+        }
+      }
       if (presetId !== '$keep' && !preset) return showError($('#history-error'),'キー設定が変更されています。記録を開き直してください。');
       const replacement = presetId === '$keep' ? { ...old,date } : { ...old,date,key:song.key,transpose:preset.transpose,presetName:preset.name,legacy:false };
       practice.history = practice.history.map((r) => r.id === old.id ? replacement : r);
@@ -1761,6 +1800,7 @@
     $('#history-more').addEventListener('click',() => { historyLimit+=100; renderHistory(); });
     $('#history-form').addEventListener('submit',saveHistoryRecord);
     $('#history-add-song').addEventListener('change',() => fillHistoryPreset());
+    $('#history-add-preset').addEventListener('change',showHistoryPresetFields);
     $('#history-edit-cancel').addEventListener('click',resetHistoryForm);
     $('#history-records').addEventListener('click',historyRecordAction);
     $('#practice-filter').addEventListener('change',() => { pageLimit=100; render(); });

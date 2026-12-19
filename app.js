@@ -1711,6 +1711,7 @@
   }
   function resetHistoryForm() {
     historyEditing = null;
+    $('#history-entry').open = false;
     $('#history-add-song').disabled = false;
     $('#history-add-date').value = localDate(); $('#history-add-date').max = localDate();
     $('#history-save').textContent = '1回として記録';
@@ -1775,6 +1776,7 @@
     const practice = Practice.get(song), record = practice.history.find((r) => r.id === button.dataset.recordId); if (!record) return;
     if (button.dataset.historyAction === 'edit') {
       historyEditing = { songId:song.id,recordId:record.id };
+      $('#history-entry').open = true;
       $('#history-add-song').value = song.id; $('#history-add-song').disabled = true;
       $('#history-add-date').value = record.date; fillHistoryPreset(record);
       $('#history-save').textContent = '記録を更新'; $('#history-edit-cancel').classList.remove('hidden');
@@ -1799,6 +1801,7 @@
     $('#history-clear-month').addEventListener('click',() => { $('#history-month').value=''; historyLimit=100; renderHistory(); });
     $('#history-more').addEventListener('click',() => { historyLimit+=100; renderHistory(); });
     $('#history-form').addEventListener('submit',saveHistoryRecord);
+    $('#history-entry').addEventListener('toggle',() => { if (!$('#history-entry').open && historyEditing) resetHistoryForm(); });
     $('#history-add-song').addEventListener('change',() => fillHistoryPreset());
     $('#history-add-preset').addEventListener('change',showHistoryPresetFields);
     $('#history-edit-cancel').addEventListener('click',resetHistoryForm);

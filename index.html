@@ -16,7 +16,7 @@
   <script src="config.js"></script>
   <script defer src="songlist-core.js?v=20261017-kana-index-1"></script>
   <script defer src="songlist-practice.js?v=20261024-history-time-1"></script>
-  <script defer src="app.js?v=history-new-key-1"></script>
+  <script defer src="app.js?v=history-list-first-1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -160,7 +160,7 @@
     <form id="history-form">
       <div class="modal-heading"><div><p class="eyebrow">SINGING HISTORY</p><h2 id="history-dialog-title">歌唱履歴</h2></div><button class="icon-button" type="button" data-close="history-dialog" aria-label="閉じる">×</button></div>
       <p class="subtle">歌った日とキーを記録します。履歴とキー設定名は自分だけに表示されます。</p>
-      <section class="history-entry" aria-labelledby="history-entry-heading"><h3 id="history-entry-heading">記録を追加・修正</h3><div class="form-grid"><label class="field field-wide"><span>曲</span><select id="history-add-song" required></select></label><label class="field"><span>歌った日</span><input id="history-add-date" type="date" required></label><label class="field"><span>歌ったときのキー設定</span><select id="history-add-preset" required></select></label>
+      <details id="history-entry" class="history-entry"><summary>＋ 記録を追加</summary><div class="form-grid"><label class="field field-wide"><span>曲</span><select id="history-add-song" required></select></label><label class="field"><span>歌った日</span><input id="history-add-date" type="date" required></label><label class="field"><span>歌ったときのキー設定</span><select id="history-add-preset" required></select></label>
         <fieldset id="history-new-preset" class="field-wide hidden" disabled>
           <legend>新しいキー設定</legend>
           <div class="form-grid">
@@ -168,7 +168,7 @@
             <label class="field"><span>設定名（任意）</span><input id="history-new-name" maxlength="40" placeholder="例：弾き語り用"></label>
           </div>
           <small>履歴を更新すると、この曲のキー設定にも追加されます。</small>
-        </fieldset></div><p id="history-error" class="form-error hidden" role="alert"></p><div class="modal-actions"><button id="history-edit-cancel" class="button button-outline hidden" type="button">修正をやめる</button><button id="history-save" class="button button-green" type="submit">1回として記録</button></div></section>
+        </fieldset></div><p id="history-error" class="form-error hidden" role="alert"></p><div class="modal-actions"><button id="history-edit-cancel" class="button button-outline hidden" type="button">修正をやめる</button><button id="history-save" class="button button-green" type="submit">1回として記録</button></div></details>
       <div class="history-filters"><label class="field"><span>曲で絞り込み</span><select id="history-song-filter"></select></label><label class="field"><span>月で絞り込み</span><input id="history-month" type="month"></label><button id="history-clear-month" class="button button-outline" type="button">月をクリア</button></div>
       <p id="history-summary" class="history-summary" role="status"></p><p id="history-legacy-note" class="subtle hidden">これまでの「最後に歌った日」は1回分として表示します。それ以前の回数や当時のキーは記録されていません。</p>
       <ul id="history-records" class="history-records"></ul><button id="history-more" class="button button-outline hidden" type="button">さらに表示</button>

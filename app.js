@@ -1619,7 +1619,7 @@
       let row = monthCounts.get(period);
       if (!row) monthCounts.set(period, row = { count:0, songIds:new Set() });
       row.count += count; row.songIds.add(song.id);
-      if (period !== month) return;
+      if (month && period !== month) return;
       total += count;
       if (date) days.add(date);
       let entry = songCounts.get(song.id);
@@ -1646,22 +1646,26 @@
   }
   function formatMonth(month) { return Number(month.slice(0,4)) + '年' + Number(month.slice(5,7)) + '月'; }
   function renderReview() {
-    const month = $('#review-month').value;
-    if (!reviewMonths(month).length) { $('#review-month').value = localDate().slice(0,7); return renderReview(); }
+    const monthly = $('#review-period').value === 'month';
+    const picker = $('#review-month');
+    if (!reviewMonths(picker.value).length) picker.value = localDate().slice(0,7);
+    const month = monthly ? picker.value : '';
+    $('#review-month-field').classList.toggle('hidden', !monthly);
     const data = singingReview(songs, month, sharedListMode);
     $('#review-scope-note').textContent = sharedListMode ? '閲覧用に表示されている曲のみを集計しています。最後に歌った日以外の歌唱日や備考は共有されません。' : '削除した曲の歌唱履歴は集計に含まれません。';
     const stats = [['歌唱回数',data.total,'回'],['歌った曲',data.songCount,'曲']];
     if (!sharedListMode) stats.push(['歌った日',data.dayCount,'日']);
     $('#review-summary').style.gridTemplateColumns = 'repeat(' + stats.length + ', minmax(0,1fr))';
     $('#review-summary').innerHTML = stats.map(([label,count,unit]) => '<div class="review-stat"><span>' + label + '</span><strong>' + count.toLocaleString('ja-JP') + '<small>' + unit + '</small></strong></div>').join('');
-    const ranked = (items, name) => items.length ? items.slice(0,10).map((item,index) => '<li><span class="review-rank-number">' + (index+1) + '</span><span class="review-rank-name">' + name(item) + '</span><strong>' + item.count.toLocaleString('ja-JP') + '回</strong></li>').join('') : '<li class="review-empty">この月の歌唱記録はありません</li>';
+    const ranked = (items, name) => items.length ? items.slice(0,10).map((item,index) => '<li><span class="review-rank-number">' + (index+1) + '</span><span class="review-rank-name">' + name(item) + '</span><strong>' + item.count.toLocaleString('ja-JP') + '回</strong></li>').join('') : '<li class="review-empty">歌唱記録はありません</li>';
     $('#review-songs').innerHTML = ranked(data.songsRanked, (item) => escapeHtml(item.song.title) + '<small>' + escapeHtml(item.song.artist) + '</small>');
     $('#review-artists').innerHTML = ranked(data.artistsRanked, (item) => escapeHtml(item.name));
-    $('#review-months').innerHTML = reviewMonths(month).map((item) => { const row = data.monthCounts.get(item); return '<button type="button" class="review-month-row" data-review-month="' + item + '" aria-pressed="' + (item === month) + '"><span>' + formatMonth(item) + '</span><span><strong>' + (row?.count || 0) + '</strong>回 ・ ' + (row?.songIds.size || 0) + '曲</span></button>'; }).join('');
+    $('#review-months').innerHTML = reviewMonths(month || localDate().slice(0,7)).map((item) => { const row = data.monthCounts.get(item); return '<button type="button" class="review-month-row" data-review-month="' + item + '" aria-pressed="' + (item === month) + '"><span>' + formatMonth(item) + '</span><span><strong>' + (row?.count || 0) + '</strong>回 ・ ' + (row?.songIds.size || 0) + '曲</span></button>'; }).join('');
     $('#review-legacy-note').classList.toggle('hidden', !data.hasLegacy);
   }
   function openReview() {
     if ((!personalView() && !sharedListMode) || loadState !== 'ready') return;
+    $('#review-period').value = 'all';
     $('#review-month').value = localDate().slice(0,7);
     renderReview();
     if (!$('#review-dialog').open) $('#review-dialog').showModal();
@@ -1748,8 +1752,9 @@
   function setupPracticeEvents() {
     $('#history-open-button').addEventListener('click',() => openHistory());
     $('#review-open-button').addEventListener('click',openReview);
+    $('#review-period').addEventListener('change',renderReview);
     $('#review-month').addEventListener('change',renderReview);
-    $('#review-months').addEventListener('click',(event) => { const button = event.target.closest('[data-review-month]'); if (!button) return; $('#review-month').value = button.dataset.reviewMonth; renderReview(); });
+    $('#review-months').addEventListener('click',(event) => { const button = event.target.closest('[data-review-month]'); if (!button) return; $('#review-period').value = 'month'; $('#review-month').value = button.dataset.reviewMonth; renderReview(); $('#review-month').focus(); });
     $('#history-song-filter').addEventListener('change',() => { historyLimit=100; renderHistory(); });
     $('#history-month').addEventListener('change',() => { historyLimit=100; renderHistory(); });
     $('#history-clear-month').addEventListener('click',() => { $('#history-month').value=''; historyLimit=100; renderHistory(); });

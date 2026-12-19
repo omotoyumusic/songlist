@@ -12,6 +12,7 @@ const window = {
   localStorage: { length: 0, getItem: () => null, setItem() {}, removeItem() {}, key: () => null },
 };
 const elements = {
+  '#review-period': {value:'month'}, '#review-month-field': {classList:{toggle(){}}},
   '#review-month': {value:'2026-10'},
   '#review-summary': {innerHTML:'',style:{}} , '#review-songs': {innerHTML:''}, '#review-artists': {innerHTML:''}, '#review-months': {innerHTML:''}, '#review-legacy-note': {classList:{toggle(){}}}, '#review-scope-note': {textContent:''},
   '#song-list table': {tBodies:[{html:'',insertAdjacentHTML(_where,html){this.html+=html;}}]}, '#list-progress':{textContent:''},
@@ -45,6 +46,8 @@ check('Singing review counts records, unique songs, days, artists and previous m
   const second = {...sample, id:'two', artist:'歌手A', title:'曲B', extra:{practice:{history:[{id:'d',date:'2026-10-03'}]}}};
   const third = {...sample, id:'three', artist:'歌手B', title:'曲C', lastSung:'2026-10-04', extra:{}};
   const result = api.singingReview([first,second,third], '2026-10');
+  const total = api.singingReview([first,second,third], '');
+  assert.equal(total.total,5); assert.equal(total.dayCount,4); assert.equal(total.songsRanked[0].count,3);
   assert.equal(result.total,4); assert.equal(result.songCount,3); assert.equal(result.dayCount,3);
   assert.equal(result.songsRanked[0].song.id,'one'); assert.equal(result.songsRanked[0].count,2);
   assert.equal(result.artistsRanked[0].name,'歌手A'); assert.equal(result.artistsRanked[0].count,3);
@@ -56,6 +59,7 @@ check('Shared singing review uses monthly totals without private history dates',
   const first = api.normalizeSong({id:'1', artist:'歌手', title:'曲A', singingMonths:{'2026-10':3,'2026-09':1}},0);
   const second = api.normalizeSong({id:'2', artist:'歌手', title:'曲B', singingMonths:{'2026-10':1,'invalid':99}},1);
   const review = api.singingReview([first,second], '2026-10', true);
+  assert.equal(api.singingReview([first,second], '', true).total,5);
   assert.equal(review.total,4); assert.equal(review.songCount,2); assert.equal(review.dayCount,null);
   assert.equal(review.artistsRanked[0].count,4); assert.equal(review.songsRanked[0].count,3);
   assert.equal(review.monthCounts.get('2026-09').count,1); assert.equal(second.singingMonths.invalid,undefined);

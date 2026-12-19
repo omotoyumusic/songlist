@@ -365,7 +365,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .history-record-actions .button { min-height: 44px; padding-inline: 10px; font-size: 12px; }
 .history-record-actions [data-history-action="delete"] { color: #a1443b; }
 .history-empty { padding: 24px 0; color: #65776b; font-size: 13px; }
-.history-entry { margin-top: 26px; padding-top: 8px; }
+.history-entry { margin-bottom: 24px; }
 .history-entry h3 { color: #315d41; font-size: 16px; }
 .history-modal > form > .subtle, #history-legacy-note { line-height: 1.8; }
 @media (max-width: 700px) {
@@ -438,8 +438,8 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 
 /* Private singing review */
 .review-modal { width: min(720px, calc(100vw - 24px)); }
-.review-intro { margin: -8px 0 18px; color: #65776b; }
-.review-month { width: min(220px, 100%); }
+.review-controls { display: flex; flex-wrap: wrap; gap: 12px; }
+.review-controls .field { flex: 1 1 140px; max-width: 220px; }
 .review-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 18px 0 24px; }
 .review-stat { display: grid; gap: 4px; padding: 14px; border: 1px solid #dfece2; border-radius: 12px; background: #f3f9f4; }
 .review-stat > span { color: #56725e; font-size: 12px; }

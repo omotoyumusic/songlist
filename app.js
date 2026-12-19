@@ -2015,6 +2015,7 @@
     nav.addEventListener('pointerdown',(event) => {
       if (!kanaNavigation.enabled || !event.isPrimary || event.button!==0) return;
       event.preventDefault();
+      nav.classList.remove('keyboard-mode');
       kanaNavigation.dragging=true; kanaNavigation.pointerId=event.pointerId;
       kanaNavigation.pointGroup=''; kanaNavigation.jumpedGroup='';
       nav.setPointerCapture(event.pointerId); nav.classList.add('is-dragging');
@@ -2034,12 +2035,16 @@
     });
     nav.addEventListener('keydown',(event) => {
       if (!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
+      nav.classList.add('keyboard-mode');
       const buttons=[...nav.querySelectorAll('button[data-kana][aria-disabled="false"]')];
       if (!buttons.length) return;
       event.preventDefault();
       const current=buttons.indexOf(document.activeElement);
       const next=event.key==='Home' ? 0 : event.key==='End' ? buttons.length-1 : Math.max(0,Math.min(buttons.length-1,current+(['ArrowDown','ArrowRight'].includes(event.key) ? 1 : -1)));
       buttons[next].focus({preventScroll:true}); jumpKana(buttons[next].dataset.kana,true);
+    });
+    nav.addEventListener('focusout',(event) => {
+      if (!nav.contains(event.relatedTarget)) nav.classList.remove('keyboard-mode');
     });
     window.addEventListener('scroll',scheduleKanaLayout,{passive:true});
     $('#song-list').addEventListener('scroll',scheduleKanaLayout,{passive:true});

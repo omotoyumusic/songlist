@@ -483,12 +483,10 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .session-page-songs li a { grid-column: 2; grid-row: 1 / 4; align-self: center; color: #287c49; font-size: 12px; }
 
 @media (max-width: 700px) {
-  .card-details .card-session-add { min-height: 44px; padding: 0 12px; margin-bottom: 8px; color: #286a44; font-size: 12px; }
   .session-modal .modal-actions { flex-wrap: wrap; }
   .session-modal .modal-actions .button { min-height: 44px; flex: 1 1 110px; }
 }
 #session-pending { display: flex; margin: 4px auto 8px; min-height: 44px; }
-.card-session-add[aria-pressed="true"] { background: #e4f5e9; border-color: #73b783; }
 #session-count { font-weight: 700; color: #245d38; margin-bottom: 6px; }
 #session-order { list-style: none; margin: 0; padding: 0; }
 #session-order li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; padding: 9px 10px; border-bottom: 1px solid #e5eee7; }

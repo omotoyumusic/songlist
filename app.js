@@ -1303,11 +1303,11 @@
     const personal = personalView();
     const button = (action, label, delta = '') => '<button type="button" class="button button-outline" data-action="' + action + '" data-id="' + escapeHtml(song.id) + '"' + (delta ? ' data-delta="' + delta + '"' : '') + '>' + label + '</button>';
     const fullKey = '<span class="key-chip">(' + signed(song.transpose) + ')</span> <span>' + escapeHtml(song.key || '未設定') + '</span> → <span class="key-chip">' + escapeHtml(key || '—') + '</span> / <span class="parallel-chip">' + escapeHtml(relative || '—') + '</span>';
-    return '<details class="song-card' + (!song.visible ? ' is-hidden-song' : '') + '" data-song-id="' + escapeHtml(song.id) + '" data-kana-group="' + kanaGroup(song) + '"><summary><button class="card-title song-title-search" type="button" data-action="search-menu" data-id="' + escapeHtml(song.id) + '" aria-haspopup="dialog" aria-controls="search-dialog" aria-label="' + escapeHtml(song.artist + ' ' + song.title + (personal ? 'の曲メニューを開く' : 'の検索先を選ぶ')) + '">' + escapeHtml(song.title) + '</button><span class="card-artist">' + escapeHtml(song.artist) + (!song.visible ? '・非表示' : '') + '</span><span class="card-key">' + fullKey + '</span>' + (!personal && Number.isInteger(song.singingCount) ? '<span class="card-singing-count">歌唱履歴' + song.singingCount + '回</span>' : '') + '<span class="card-chevron" aria-hidden="true">⌄</span></summary><div class="card-details">' +
+    return '<details class="song-card' + (!song.visible ? ' is-hidden-song' : '') + '" data-song-id="' + escapeHtml(song.id) + '" data-kana-group="' + kanaGroup(song) + '"><summary><button class="card-title song-title-search" type="button" data-action="search-menu" data-id="' + escapeHtml(song.id) + '" aria-haspopup="dialog" aria-controls="search-dialog" aria-label="' + escapeHtml(song.artist + ' ' + song.title + 'の検索先を選ぶ') + '">' + escapeHtml(song.title) + '</button><span class="card-artist">' + escapeHtml(song.artist) + (!song.visible ? '・非表示' : '') + '</span><span class="card-key">' + fullKey + '</span>' + (!personal && Number.isInteger(song.singingCount) ? '<span class="card-singing-count">歌唱履歴' + song.singingCount + '回</span>' : '') + '<span class="card-chevron" aria-hidden="true">⌄</span></summary><div class="card-details">' +
       (personal ? presetSwitcher(song) + '<p class="card-reading">読み：' + escapeHtml(song.artistKana + ' / ' + song.songKana) + '</p><div class="card-transpose">' + button('transpose','− 半音下げる','-1') + button('transpose','＋ 半音上げる','1') + '</div>' : '') +
       '<p>最後に歌った日：' + escapeHtml(formatDate(song.lastSung)) + (personal ? ' ／ 記録 ' + Practice.get(song).history.length + '回' : '') + '</p>' +
       (personal ? '<p class="card-notes">備考：' + escapeHtml(song.notes || '未入力') + '</p>' : '') +
-      '<div class="card-search-actions">' + searchLinks(song) + '</div><div class="card-actions">' + (personal ? button('sung','今日歌った') + button('history','歌唱履歴') + button('edit','編集') + button('add-artist','同じ歌手の曲を追加') + button('toggle-visible',song.visible ? '閲覧用から非表示' : '閲覧用に表示') + button('delete','削除') : '') + '</div></div></details>';
+      '<div class="card-search-actions">' + searchLinks(song) + '</div><div class="card-actions">' + (personal ? button('operation-menu','⚙️ 設定') + button('sung','今日歌った') + button('history','歌唱履歴') + button('edit','編集') + button('add-artist','同じ歌手の曲を追加') + button('toggle-visible',song.visible ? '閲覧用から非表示' : '閲覧用に表示') + button('delete','削除') : '') + '</div></div></details>';
   }
 
   function sessionUrl(id) {
@@ -1751,13 +1751,8 @@
   }
   function openSearchMenu(song) {
     $('#search-song-name').textContent = song.artist + ' / ' + song.title;
-    const showSession = mobileLayout.matches && canMutate(false);
-    $('#search-dialog-title').textContent = showSession ? '曲メニュー' : '検索先を選ぶ';
-    const sessionAction = showSession
-      ? '<button type="button" class="button button-green" data-action="add-session" data-id="' + escapeHtml(song.id) + '">' +
-        (queuedSongs.has(song.id) ? 'セッション選択を取り消す' : 'セッションに追加') + '</button>'
-      : '';
-    $('#search-destinations').innerHTML = sessionAction + searchLinks(song);
+    $('#search-dialog-title').textContent = '検索先を選ぶ';
+    $('#search-destinations').innerHTML = searchLinks(song);
     $('#search-dialog').showModal();
   }
   function openOperationMenu(song) {

@@ -659,6 +659,7 @@
     if (action === 'work-info') { event.preventDefault(); return openWorkInfo(song); }
     if (action === 'operation-menu') { if (canMutate()) openOperationMenu(song); return; }
     if (action === 'history') return openHistory(song.id);
+    if (action === 'add-session') { if (canMutate()) return openSession(song.id); return; }
     if (!canMutate()) return;
     if (action === 'add-artist') return openSongDialog(null, { artist: song.artist, artistKana: song.artistKana });
     if (action === 'edit') return openSongDialog(song);
@@ -1102,7 +1103,7 @@
     });
     $('#import-form').addEventListener('submit', processImport);
     $('#share-button').addEventListener('click', handleShare);
-    $('#session-open-button').addEventListener('click', openSession);
+    $('#session-open-button').addEventListener('click', () => openSession());
     $('#session-search').addEventListener('input', renderSessionSongs);
     $('#session-songs').addEventListener('change', (event) => {
       const input = event.target.closest('input[data-session-song]');
@@ -1299,7 +1300,7 @@
       (personal ? presetSwitcher(song) + '<p class="card-reading">読み：' + escapeHtml(song.artistKana + ' / ' + song.songKana) + '</p><div class="card-transpose">' + button('transpose','− 半音下げる','-1') + button('transpose','＋ 半音上げる','1') + '</div>' : '') +
       '<p>最後に歌った日：' + escapeHtml(formatDate(song.lastSung)) + (personal ? ' ／ 記録 ' + Practice.get(song).history.length + '回' : '') + '</p>' +
       (personal ? '<p class="card-notes">備考：' + escapeHtml(song.notes || '未入力') + '</p>' : '') +
-      '<div class="card-search-actions">' + searchLinks(song) + '</div><div class="card-actions">' + (personal ? button('sung','今日歌った') + button('history','歌唱履歴') + button('edit','編集') + button('add-artist','同じ歌手の曲を追加') + button('toggle-visible',song.visible ? '閲覧用から非表示' : '閲覧用に表示') + button('delete','削除') : '') + '</div></div></details>';
+      '<div class="card-search-actions">' + searchLinks(song) + '</div><div class="card-actions">' + (personal ? button('sung','今日歌った') + button('add-session','セッションに追加') + button('history','歌唱履歴') + button('edit','編集') + button('add-artist','同じ歌手の曲を追加') + button('toggle-visible',song.visible ? '閲覧用から非表示' : '閲覧用に表示') + button('delete','削除') : '') + '</div></div></details>';
   }
 
   function sessionUrl(id) {
@@ -1319,7 +1320,7 @@
     $('#session-songs').innerHTML = list.map((song) => '<label class="session-song"><input type="checkbox" data-session-song="' + escapeHtml(song.id) + '"' + (sessionSelected.has(song.id) ? ' checked' : '') + '><span>' + escapeHtml(song.title) + '<small>' + escapeHtml(song.artist) + (song.visible ? '' : ' ・非表示曲') + '</small></span></label>').join('') || '<p class="subtle">該当する曲がありません。</p>';
   }
 
-  async function openSession() {
+  async function openSession(songId = '') {
     if (!personalView() || loadState !== 'ready' || sessionBusy) return;
     sessionBusy = true;
     const owner = user.id;
@@ -1331,10 +1332,16 @@
       sessionShareId = data?.share_id || '';
       const available = new Set(songs.map((song) => song.id));
       sessionSelected = new Set((data?.song_ids || []).filter((id) => available.has(id)));
+      const selectedSong = songs.find((song) => song.id === songId);
+      const alreadySelected = selectedSong && sessionSelected.has(selectedSong.id);
+      if (selectedSong) sessionSelected.add(selectedSong.id);
+      $('#session-notice').textContent = selectedSong
+        ? (alreadySelected ? '選んだ曲は追加済みです。' : '選んだ曲にチェックを入れました。「保存して共有」を押すと追加されます。')
+        : '';
       $('#session-title').value = data?.title || 'セッション曲リスト';
       $('#session-url').value = sessionShareId && data?.enabled ? sessionUrl(sessionShareId) : '';
       $('#session-stop').disabled = !data?.enabled;
-      $('#session-search').value = '';
+      $('#session-search').value = selectedSong?.title || '';
       $('#session-error').classList.add('hidden');
       renderSessionSongs();
       $('#session-dialog').showModal();
@@ -1656,7 +1663,7 @@
     $('#operation-song-name').textContent = song.artist + ' / ' + song.title;
     const visibilityLabel = song.visible ? '閲覧用から非表示にする' : '閲覧用に表示する';
     $('#operation-items').innerHTML = [
-      ['toggle-visible', visibilityLabel], ['sung', '今日歌った'],
+      ['toggle-visible', visibilityLabel], ['sung', '今日歌った'], ['add-session', 'セッションに追加'],
       ['edit', '編集'], ['delete', '削除']
     ].map(([action, label]) => actionButton(action, song.id, label, label)).join('');
     updateDataUi();

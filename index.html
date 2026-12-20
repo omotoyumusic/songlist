@@ -16,7 +16,7 @@
   <script src="config.js"></script>
   <script defer src="songlist-core.js?v=20261017-kana-index-1"></script>
   <script defer src="songlist-practice.js?v=20261024-history-time-1"></script>
-  <script defer src="app.js?v=session-list-1"></script>
+  <script defer src="app.js?v=session-from-list-1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -235,6 +235,7 @@
       <label class="field"><span>リスト名</span><input id="session-title" type="text" maxlength="60"></label>
       <p class="subtle">選んだ曲のアーティスト名・曲名・キーを、URLを知る人に共有します。非表示の曲も選択すると共有されます。</p>
       <label class="field"><span>曲を検索</span><input id="session-search" type="search" placeholder="アーティスト名・曲名・読みで検索"></label>
+      <p id="session-notice" role="status"></p>
       <p id="session-count" role="status"></p>
       <div id="session-songs" class="session-songs"></div>
       <p id="session-error" class="form-error hidden" role="alert"></p>

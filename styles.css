@@ -498,3 +498,41 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   .session-modal .field input { font-size: 16px; }
   .session-modal #session-save { order: -1; flex-basis: 100%; }
 }
+
+/* Compact song rows on phones. Expanded details retain their full controls. */
+@media (max-width: 700px) {
+  .library-controls { position: relative; }
+  .mobile-song-list { padding: 0 10px 12px; }
+  .song-card summary {
+    grid-template-columns: minmax(0, 1fr) auto 32px;
+    grid-template-areas: "title key arrow" "artist key arrow";
+    align-items: center;
+    column-gap: 6px;
+    row-gap: 0;
+    min-height: 52px;
+    padding: 3px 0;
+  }
+  .card-title.song-title-search {
+    grid-area: title;
+    min-height: 26px;
+    padding: 1px 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 14px;
+    line-height: 1.35;
+  }
+  .card-artist {
+    grid-area: artist;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11px;
+    line-height: 1.35;
+  }
+  .card-key { grid-area: key; white-space: nowrap; font-size: 11px; line-height: 1.4; }
+  .card-key .key-chip, .card-key .parallel-chip { font-size: 11px; padding: 2px 3px; }
+  .card-chevron { position: static; grid-area: arrow; text-align: center; font-size: 20px; }
+  .card-singing-count { grid-column: 2; grid-row: 2; align-self: end; font-size: 9px; color: #667a6d; }
+  .song-card:has(.card-singing-count) .card-key { align-self: start; }
+}

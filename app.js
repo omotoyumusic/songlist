@@ -48,6 +48,7 @@
   let sharedListMode = false;
   let sharedListRecord = null;
   let authMode = 'signup';
+  let sessionRevision = 0, sessionShareId = '', sessionSelected = new Set(), sessionBusy = false;
 
   function escapeHtml(value) {
     return String(value == null ? '' : value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
@@ -1101,6 +1102,18 @@
     });
     $('#import-form').addEventListener('submit', processImport);
     $('#share-button').addEventListener('click', handleShare);
+    $('#session-open-button').addEventListener('click', openSession);
+    $('#session-search').addEventListener('input', renderSessionSongs);
+    $('#session-songs').addEventListener('change', (event) => {
+      const input = event.target.closest('input[data-session-song]');
+      if (!input) return;
+      if (input.checked) sessionSelected.add(input.dataset.sessionSong);
+      else sessionSelected.delete(input.dataset.sessionSong);
+      $('#session-count').textContent = sessionSelected.size + '曲を選択中';
+    });
+    $('#session-save').addEventListener('click', saveSession);
+    $('#session-copy').addEventListener('click', copySession);
+    $('#session-stop').addEventListener('click', stopSession);
     $('#search-input').addEventListener('input', () => { pageLimit = 100; render(); });
     $('#sort-mode').addEventListener('change', () => { pageLimit = 100; render(); });
     $('#show-hidden').addEventListener('change', render);
@@ -1288,6 +1301,98 @@
       (personal ? '<p class="card-notes">備考：' + escapeHtml(song.notes || '未入力') + '</p>' : '') +
       '<div class="card-search-actions">' + searchLinks(song) + '</div><div class="card-actions">' + (personal ? button('sung','今日歌った') + button('history','歌唱履歴') + button('edit','編集') + button('add-artist','同じ歌手の曲を追加') + button('toggle-visible',song.visible ? '閲覧用から非表示' : '閲覧用に表示') + button('delete','削除') : '') + '</div></div></details>';
   }
+
+  function sessionUrl(id) {
+    const url = new URL('session.html', window.location.href);
+    url.search = '';
+    url.searchParams.set('id', id);
+    return url.toString();
+  }
+
+  function renderSessionSongs() {
+    const terms = normalizeReading($('#session-search').value).toLocaleLowerCase('ja').split(/\s+/u).filter(Boolean);
+    const list = sortSongs(songs.slice(), 'artist').filter((song) => {
+      const text = normalizeReading([song.artist, song.artistKana, song.title, song.songKana].join(' ')).toLocaleLowerCase('ja');
+      return terms.every((term) => text.includes(term));
+    });
+    $('#session-count').textContent = sessionSelected.size + '曲を選択中';
+    $('#session-songs').innerHTML = list.map((song) => '<label class="session-song"><input type="checkbox" data-session-song="' + escapeHtml(song.id) + '"' + (sessionSelected.has(song.id) ? ' checked' : '') + '><span>' + escapeHtml(song.title) + '<small>' + escapeHtml(song.artist) + (song.visible ? '' : ' ・非表示曲') + '</small></span></label>').join('') || '<p class="subtle">該当する曲がありません。</p>';
+  }
+
+  async function openSession() {
+    if (!personalView() || loadState !== 'ready' || sessionBusy) return;
+    sessionBusy = true;
+    const owner = user.id;
+    try {
+      const { data, error } = await supabase.rpc('get_my_session');
+      if (error) throw error;
+      if (user?.id !== owner || !personalView()) return;
+      sessionRevision = data?.revision || 0;
+      sessionShareId = data?.share_id || '';
+      const available = new Set(songs.map((song) => song.id));
+      sessionSelected = new Set((data?.song_ids || []).filter((id) => available.has(id)));
+      $('#session-title').value = data?.title || 'セッション曲リスト';
+      $('#session-url').value = sessionShareId && data?.enabled ? sessionUrl(sessionShareId) : '';
+      $('#session-stop').disabled = !data?.enabled;
+      $('#session-search').value = '';
+      $('#session-error').classList.add('hidden');
+      renderSessionSongs();
+      $('#session-dialog').showModal();
+    } catch (_) { announce('セッションリストを読み込めませんでした。'); }
+    finally { sessionBusy = false; }
+  }
+
+  async function saveSession() {
+    if (!personalView() || loadState !== 'ready' || sessionBusy) return;
+    if (dirty || saving || pendingDrafts.length) return showError($('#session-error'), '曲リストの保存が完了してからお試しください。');
+    const title = $('#session-title').value.trim();
+    if (!title || title.length > 60) return showError($('#session-error'), 'リスト名を入力してください。');
+    if (!sessionSelected.size) return showError($('#session-error'), '共有する曲を選んでください。');
+    sessionBusy = true;
+    $('#session-save').disabled = true;
+    const owner = user.id;
+    try {
+      const ids = [...sessionSelected];
+      const { data, error } = await supabase.rpc('save_my_session', {p_title:title,p_song_ids:ids,p_expected_revision:sessionRevision});
+      if (error) throw error;
+      if (user?.id !== owner) return;
+      if (!data?.ok) return showError($('#session-error'), '別の端末で更新されています。画面を開き直して内容をご確認ください。');
+      sessionRevision = data.revision;
+      sessionShareId = data.share_id;
+      $('#session-url').value = sessionUrl(sessionShareId);
+      $('#session-stop').disabled = false;
+      $('#session-error').classList.add('hidden');
+      try { await navigator.clipboard.writeText($('#session-url').value); announce('保存して共有URLをコピーしました。'); }
+      catch (_) { $('#session-url').focus(); $('#session-url').select(); announce('保存しました。URLをコピーしてください。'); }
+    } catch (_) { showError($('#session-error'), '保存できませんでした。通信状態を確認して再度お試しください。'); }
+    finally { sessionBusy = false; $('#session-save').disabled = false; }
+  }
+
+  async function stopSession() {
+    if (!personalView() || !sessionShareId || sessionBusy) return;
+    sessionBusy = true;
+    $('#session-stop').disabled = true;
+    const owner = user.id;
+    try {
+      const {data, error} = await supabase.rpc('stop_my_session', {p_expected_revision:sessionRevision});
+      if (error) throw error;
+      if (user?.id !== owner) return;
+      if (!data?.ok) return showError($('#session-error'), '別の端末で更新されています。画面を開き直して内容をご確認ください。');
+      sessionRevision = data.revision;
+      $('#session-url').value = '';
+      $('#session-error').classList.add('hidden');
+      announce('セッションリストの共有を停止しました。');
+    } catch (_) { showError($('#session-error'), '共有を停止できませんでした。もう一度お試しください。'); }
+    finally { sessionBusy = false; $('#session-stop').disabled = !$('#session-url').value; }
+  }
+
+  async function copySession() {
+    const url = $('#session-url').value;
+    if (!url) return showError($('#session-error'), '先にリストを保存してください。');
+    try { await navigator.clipboard.writeText(url); announce('共有URLをコピーしました。'); }
+    catch (_) { $('#session-url').focus(); $('#session-url').select(); announce('URLを選択しました。コピーしてください。'); }
+  }
+
   function updateShareDialog() {
     $('#share-state').textContent = shareRecord?.enabled ? '共有中' : '共有停止中';
     $('#share-description').textContent = '「表示する」が有効な ' + songs.filter((s) => s.visible).length + ' 曲・表示名・歌唱回数・月ごとの歌唱回数を共有します。最後に歌った日以外の歌唱日・備考・非表示曲は共有しません。リンクを知る人はログインせずに閲覧・検索できます。';

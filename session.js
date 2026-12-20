@@ -1,0 +1,48 @@
+(() => {
+  const config = window.SONGLIST_CONFIG || {};
+  const id = new URLSearchParams(location.search).get('id');
+  const status = document.querySelector('#session-page-status');
+  const list = document.querySelector('#session-page-songs');
+  const pitches = {C:0,'B#':0,'C#':1,Db:1,D:2,'D#':3,Eb:3,E:4,Fb:4,'E#':5,F:5,'F#':6,Gb:6,G:7,'G#':8,Ab:8,A:9,'A#':10,Bb:10,B:11,Cb:11};
+  const sharp = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+  const flat = ['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
+  function sungKey(song) {
+    const match = String(song.key || '').normalize('NFKC').trim().replace(/♯/g,'#').replace(/♭/g,'b').match(/^([A-G](?:#|b)?)(m?)$/i);
+    if (!match) return '未設定';
+    const tonic = match[1][0].toUpperCase() + match[1].slice(1);
+    if (!(tonic in pitches)) return '未設定';
+    const minor = match[2].toLowerCase() === 'm';
+    const notes = tonic.includes('b') || ['F','Dm','Gm','Cm','Fm','Bbm','Ebm','Abm'].includes(tonic + (minor ? 'm' : '')) ? flat : sharp;
+    const shift = Number(song.transpose) || 0;
+    return notes[((pitches[tonic] + shift) % 12 + 12) % 12] + (minor ? 'm' : '');
+  }
+  async function load() {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id || '') || !config.supabaseUrl || !config.supabaseAnonKey) throw new Error();
+    const headers = {apikey:config.supabaseAnonKey,'Content-Type':'application/json'};
+    if (config.supabaseAnonKey.startsWith('eyJ')) headers.Authorization = 'Bearer ' + config.supabaseAnonKey;
+    const response = await fetch(config.supabaseUrl.replace(/\/+$/u,'') + '/rest/v1/rpc/get_public_session', {
+      method:'POST',headers,body:JSON.stringify({p_share_id:id}),credentials:'omit',cache:'no-store'
+    });
+    if (!response.ok) throw new Error();
+    const data = (await response.json())[0];
+    if (!data || !Array.isArray(data.songs)) throw new Error();
+    document.querySelector('#session-page-title').textContent = data.title;
+    document.title = data.title + ' | ソングリスト';
+    status.textContent = data.songs.length ? data.songs.length + '曲' : '曲はまだありません。';
+    for (const song of data.songs) {
+      const item = document.createElement('li');
+      const title = document.createElement('strong');
+      title.textContent = song.title;
+      const artist = document.createElement('span');
+      artist.textContent = song.artist;
+      const key = document.createElement('small');
+      const shift = Number(song.transpose) || 0;
+      key.textContent = '(' + (shift === 0 ? '±0' : shift > 0 ? '+' + shift : shift) + ') ' + (song.key || '未設定') + ' → ' + sungKey(song);
+      const search = document.createElement('a');
+      search.href = 'https://www.google.com/search?q=' + encodeURIComponent(song.artist + ' ' + song.title + ' Chordwiki');
+      search.target = '_blank'; search.rel = 'noopener noreferrer'; search.textContent = 'コード譜を検索';
+      item.append(title,artist,key,search); list.append(item);
+    }
+  }
+  load().catch(() => { status.textContent = 'リストを読み込めませんでした。URLと通信状態をご確認ください。'; });
+})();

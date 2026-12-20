@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#107c41">
+  <title>セッション曲リスト</title>
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css?v=session-list-1">
+  <script src="config.js"></script>
+  <script defer src="session.js?v=session-list-1"></script>
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="./">song<span class="brand-light">list</span></a></header>
+  <main class="page-shell">
+    <section class="list-panel session-page">
+      <h1 id="session-page-title">セッション曲リスト</h1>
+      <p id="session-page-status" role="status">読み込み中…</p>
+      <ol id="session-page-songs" class="session-page-songs"></ol>
+    </section>
+  </main>
+</body>
+</html>

@@ -12,11 +12,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=kana-rows-only-1">
+  <link rel="stylesheet" href="styles.css?v=session-list-1">
   <script src="config.js"></script>
   <script defer src="songlist-core.js?v=20261017-kana-index-1"></script>
   <script defer src="songlist-practice.js?v=20261024-history-time-1"></script>
-  <script defer src="app.js?v=kana-rows-only-1"></script>
+  <script defer src="app.js?v=session-list-1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -87,6 +87,7 @@
       <div class="panel-heading">
         <div><p class="eyebrow panel-eyebrow">YOUR LIBRARY</p><div class="list-title-row"><h2 id="list-title">マイソングリスト</h2><button id="edit-display-name-button" class="button button-outline user-only hidden" type="button">編集</button></div></div>
         <div class="panel-actions">
+          <button id="session-open-button" class="button button-outline user-only hidden" type="button">セッション曲リスト</button>
           <button id="history-open-button" class="button button-outline user-only hidden" type="button">歌唱履歴</button>
           <button id="review-open-button" class="button button-outline hidden" type="button">歌唱ランキング</button>
           <details class="library-tools user-only hidden"><summary>管理・CSV</summary><div class="library-tools-menu">
@@ -228,6 +229,19 @@
     </div>
   </dialog>
 
+  <dialog id="session-dialog" class="modal session-modal" aria-labelledby="session-heading">
+    <div class="dialog-content">
+      <div class="modal-heading"><h2 id="session-heading">セッション曲リスト</h2><button class="icon-button" type="button" data-close="session-dialog" aria-label="閉じる">×</button></div>
+      <label class="field"><span>リスト名</span><input id="session-title" type="text" maxlength="60"></label>
+      <p class="subtle">選んだ曲のアーティスト名・曲名・キーを、URLを知る人に共有します。非表示の曲も選択すると共有されます。</p>
+      <label class="field"><span>曲を検索</span><input id="session-search" type="search" placeholder="アーティスト名・曲名・読みで検索"></label>
+      <p id="session-count" role="status"></p>
+      <div id="session-songs" class="session-songs"></div>
+      <p id="session-error" class="form-error hidden" role="alert"></p>
+      <label class="field settings-field"><span>共有URL</span><input id="session-url" type="url" readonly></label>
+      <div class="modal-actions"><button id="session-stop" class="button button-outline" type="button">共有を停止</button><button id="session-copy" class="button button-outline" type="button">URLをコピー</button><button id="session-save" class="button button-green" type="button">保存して共有</button></div>
+    </div>
+  </dialog>
   <dialog id="share-dialog" class="modal" aria-labelledby="share-heading"><div class="dialog-content"><div class="modal-heading"><h2 id="share-heading">閲覧用リンクの共有設定</h2><button class="icon-button" type="button" data-close="share-dialog" aria-label="閉じる">×</button></div><p id="share-state" class="share-state"></p><p id="share-description"></p><label class="field"><span>共有する表示名</span><input id="share-name" type="text" maxlength="60" autocomplete="nickname"></label><label class="field settings-field"><span>閲覧用URL</span><input id="share-url" type="url" readonly aria-label="閲覧用URL"></label><p id="share-error" class="form-error hidden" role="alert"></p><div class="share-dialog-actions"><button id="share-enable" data-share-action class="button button-green" type="button">共有を開始してURLをコピー</button><button id="share-stop" data-share-action class="button button-outline" type="button">共有を停止</button><button id="share-rotate" data-share-action class="button button-outline" type="button">URLを再発行</button></div><p class="subtle">停止すると現在のリンクで閲覧できなくなります。再発行すると以前のURLは無効になります。</p></div></dialog>
   <dialog id="conflict-dialog" class="modal" aria-labelledby="conflict-heading"><form id="conflict-form"><div class="modal-heading"><h2 id="conflict-heading">残す変更を選ぶ</h2><button class="icon-button" type="button" data-close="conflict-dialog" aria-label="あとで確認">×</button></div><p>同じ項目が別の端末でも変更されています。各項目で残す内容を選んでください。他の項目は自動で組み合わせます。</p><div id="conflict-items"></div><div class="modal-actions"><button type="button" class="button button-outline" data-close="conflict-dialog">あとで確認</button><button class="button button-green" type="submit">選んだ内容を保存</button></div></form></dialog>
   <dialog id="artist-manage-dialog" class="modal" aria-labelledby="artist-bulk-heading"><form id="artist-bulk-form"><div class="modal-heading"><h2 id="artist-bulk-heading">アーティストをまとめて編集</h2><button class="icon-button" type="button" data-close="artist-manage-dialog" aria-label="閉じる">×</button></div><label class="field"><span>編集するアーティスト</span><select id="artist-source"></select></label><p id="artist-bulk-count"></p><label class="field"><span>アーティスト名</span><input id="artist-new-name" required maxlength="120"></label><label class="field settings-field"><span>読み仮名</span><input id="artist-new-reading" required maxlength="120"></label><p id="artist-bulk-error" class="form-error hidden" role="alert"></p><div class="modal-actions"><button class="button button-outline" type="button" data-close="artist-manage-dialog">キャンセル</button><button class="button button-green" type="submit">まとめて保存</button></div></form></dialog>

@@ -465,3 +465,19 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 
 .public-singing-count { display: block; margin-top: 5px; color: #386e49; font: 600 9px "DM Sans", "Noto Sans JP", sans-serif; white-space: nowrap; }
 .card-singing-count { color: #386e49; font-size: 12px; line-height: 1.5; }
+
+.session-modal { width: min(650px, calc(100vw - 24px)); }
+.session-songs { max-height: min(42vh, 380px); overflow-y: auto; border: 1px solid #dfece2; border-radius: 10px; }
+.session-song { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #edf3ee; cursor: pointer; }
+.session-song:last-child { border-bottom: 0; }
+.session-song input { flex: 0 0 20px; width: 20px; height: 20px; accent-color: #287c49; }
+.session-song span { overflow-wrap: anywhere; }
+.session-song small { display: block; color: #718579; }
+.session-page { padding: 24px; }
+.session-page h1 { font-size: 22px; color: #203a2b; }
+.session-page-songs { padding: 0; margin: 0; list-style: none; counter-reset: session; }
+.session-page-songs li { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px 12px; border-top: 1px solid #dfe9e2; padding: 14px 0; counter-increment: session; }
+.session-page-songs li strong { overflow-wrap: anywhere; }
+.session-page-songs li strong::before { content: counter(session) '. '; color: #718579; }
+.session-page-songs li span, .session-page-songs li small { grid-column: 1; color: #587260; overflow-wrap: anywhere; }
+.session-page-songs li a { grid-column: 2; grid-row: 1 / 4; align-self: center; color: #287c49; font-size: 12px; }

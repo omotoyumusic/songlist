@@ -468,11 +468,6 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 
 .session-modal { width: min(650px, calc(100vw - 24px)); }
 .session-songs { max-height: min(42vh, 380px); overflow-y: auto; border: 1px solid #dfece2; border-radius: 10px; }
-.session-song { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #edf3ee; cursor: pointer; }
-.session-song:last-child { border-bottom: 0; }
-.session-song input { flex: 0 0 20px; width: 20px; height: 20px; accent-color: #287c49; }
-.session-song span { overflow-wrap: anywhere; }
-.session-song small { display: block; color: #718579; }
 .session-page { padding: 24px; }
 .session-page h1 { font-size: 22px; color: #203a2b; }
 .session-page-songs { padding: 0; margin: 0; list-style: none; counter-reset: session; }
@@ -496,8 +491,6 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 #session-order li > div { display: flex; gap: 5px; margin-left: auto; }
 #session-order button { min-width: 44px; min-height: 44px; padding: 0 7px; font-size: 12px; }
 #session-order button:disabled { opacity: .35; }
-#session-picker summary { padding: 12px 0; font-weight: 600; color: #286a44; cursor: pointer; }
-#session-picker .field { margin-bottom: 8px; }
 #session-notice:empty { display: none; }
 #session-notice { color: #286a44; }
 .session-modal .modal-actions { position: sticky; bottom: 0; background: white; padding: 8px 0; }

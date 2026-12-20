@@ -1111,14 +1111,6 @@
     $('#session-open-button').addEventListener('click', () => openSession());
     $('#session-pending').addEventListener('click', () => openSession());
     $('#session-order').addEventListener('click', editSessionOrder);
-    $('#session-search').addEventListener('input', renderSessionSongs);
-    $('#session-songs').addEventListener('change', (event) => {
-      const input = event.target.closest('input[data-session-song]');
-      if (!input) return;
-      if (input.checked) sessionSelected.add(input.dataset.sessionSong);
-      else sessionSelected.delete(input.dataset.sessionSong);
-      renderSessionOrder();
-    });
     $('#session-save').addEventListener('click', saveSession);
     $('#session-copy').addEventListener('click', copySession);
     $('#session-stop').addEventListener('click', stopSession);
@@ -1379,9 +1371,6 @@
     if (action === 'remove') {
       ids.splice(index, 1);
       if (queuedSongs.delete(id)) syncSessionQueue();
-      $('#session-songs').querySelectorAll('input').forEach(input => {
-        if (input.dataset.sessionSong === id) input.checked = false;
-      });
     } else {
       if (next < 0 || next >= ids.length) return;
       [ids[index], ids[next]] = [ids[next], ids[index]];
@@ -1394,15 +1383,6 @@
       row.querySelector('[data-order="' + action + '"]').focus({preventScroll:true});
     }
     $('#session-notice').textContent = '変更を反映するには「保存して共有」を押してください。';
-  }
-
-  function renderSessionSongs() {
-    const terms = normalizeReading($('#session-search').value).toLocaleLowerCase('ja').split(/\s+/u).filter(Boolean);
-    const list = sortSongs(songs.slice(), 'artist').filter((song) => {
-      const text = normalizeReading([song.artist, song.artistKana, song.title, song.songKana].join(' ')).toLocaleLowerCase('ja');
-      return terms.every((term) => text.includes(term));
-    });
-    $('#session-songs').innerHTML = list.map((song) => '<label class="session-song"><input type="checkbox" data-session-song="' + escapeHtml(song.id) + '"' + (sessionSelected.has(song.id) ? ' checked' : '') + '><span>' + escapeHtml(song.title) + '<small>' + escapeHtml(song.artist) + (song.visible ? '' : ' ・非表示曲') + '</small></span></label>').join('') || '<p class="subtle">該当する曲がありません。</p>';
   }
 
   async function openSession() {
@@ -1422,14 +1402,11 @@
       const added = sessionSelected.size - previousSize;
       $('#session-notice').textContent = added ? added + '曲を末尾に追加しました。「保存して共有」で反映します。'
         : queuedSongs.size ? '選んだ曲はすでに登録されています。' : '';
-      $('#session-picker').open = !sessionSelected.size;
       renderSessionOrder();
       $('#session-title').value = data?.title || 'セッション曲リスト';
       $('#session-url').value = sessionShareId && data?.enabled ? sessionUrl(sessionShareId) : '';
       $('#session-stop').disabled = !data?.enabled;
-      $('#session-search').value = '';
       $('#session-error').classList.add('hidden');
-      renderSessionSongs();
       $('#session-dialog').showModal();
       $('#session-dialog').scrollTop = 0;
       $('#session-order').scrollTop = 0;
@@ -1445,7 +1422,7 @@
     if (!sessionSelected.size) return showError($('#session-error'), '共有する曲を選んでください。');
     sessionBusy = true;
     $('#session-save').disabled = true;
-    $('#session-order').inert = $('#session-picker').inert = $('#session-title').disabled = true;
+    $('#session-order').inert = $('#session-title').disabled = true;
     const owner = user.id;
     try {
       const ids = [...sessionSelected];
@@ -1467,7 +1444,7 @@
     finally {
       sessionBusy = false;
       $('#session-save').disabled = false;
-      $('#session-order').inert = $('#session-picker').inert = $('#session-title').disabled = false;
+      $('#session-order').inert = $('#session-title').disabled = false;
     }
   }
 

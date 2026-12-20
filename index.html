@@ -12,11 +12,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=session-mobile-button-1">
+  <link rel="stylesheet" href="styles.css?v=session-order-2">
   <script src="config.js"></script>
   <script defer src="songlist-core.js?v=20261017-kana-index-1"></script>
   <script defer src="songlist-practice.js?v=20261024-history-time-1"></script>
-  <script defer src="app.js?v=session-mobile-button-1"></script>
+  <script defer src="app.js?v=session-order-2"></script>
 </head>
 <body>
   <header class="topbar">
@@ -112,6 +112,7 @@
       </div>
 
       <p id="search-help" class="search-help">スペースで区切ると、アーティスト名と曲名を組み合わせて検索できます。<span id="kana-index-help" class="hidden">右端の「あ・か…」を押してから上下にゆっくり動かすと文字を選べます。</span></p>
+      <button id="session-pending" type="button" class="button button-green hidden"></button>
       <div class="list-meta"><span id="result-count" role="status" aria-live="polite">曲を表示しています</span><span class="sort-note"><span class="sort-symbol">↕</span> 五十音順</span></div>
       </div>
       <div id="song-list" class="table-wrap"><div class="loading-state"><span class="loader"></span>リストを準備しています</div></div>
@@ -234,10 +235,14 @@
       <div class="modal-heading"><h2 id="session-heading">セッション曲リスト</h2><button class="icon-button" type="button" data-close="session-dialog" aria-label="閉じる">×</button></div>
       <label class="field"><span>リスト名</span><input id="session-title" type="text" maxlength="60"></label>
       <p class="subtle">選んだ曲のアーティスト名・曲名・キーを、URLを知る人に共有します。非表示の曲も選択すると共有されます。</p>
-      <label class="field"><span>曲を検索</span><input id="session-search" type="search" placeholder="アーティスト名・曲名・読みで検索"></label>
       <p id="session-notice" role="status"></p>
       <p id="session-count" role="status"></p>
-      <div id="session-songs" class="session-songs"></div>
+      <ol id="session-order" class="session-songs"></ol>
+      <details id="session-picker">
+        <summary>＋ 曲を追加・変更</summary>
+        <label class="field"><span>曲を検索</span><input id="session-search" type="search" placeholder="アーティスト名・曲名・読みで検索"></label>
+        <div id="session-songs" class="session-songs"></div>
+      </details>
       <p id="session-error" class="form-error hidden" role="alert"></p>
       <label class="field settings-field"><span>共有URL</span><input id="session-url" type="url" readonly></label>
       <div class="modal-actions"><button id="session-stop" class="button button-outline" type="button">共有を停止</button><button id="session-copy" class="button button-outline" type="button">URLをコピー</button><button id="session-save" class="button button-green" type="button">保存して共有</button></div>

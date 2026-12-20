@@ -262,6 +262,7 @@
   }
 
   function render() {
+    updateSessionQueue();
     const generation = ++listRenderGeneration;
     incrementalList = null;
     updateArtistOptions();
@@ -659,7 +660,11 @@
     if (action === 'work-info') { event.preventDefault(); return openWorkInfo(song); }
     if (action === 'operation-menu') { if (canMutate()) openOperationMenu(song); return; }
     if (action === 'history') return openHistory(song.id);
-    if (action === 'add-session') { event.preventDefault(); if (canMutate()) return openSession(song.id); return; }
+    if (action === 'add-session') {
+      event.preventDefault();
+      if (canMutate()) queueSessionSong(song);
+      return;
+    }
     if (!canMutate()) return;
     if (action === 'add-artist') return openSongDialog(null, { artist: song.artist, artistKana: song.artistKana });
     if (action === 'edit') return openSongDialog(song);
@@ -1104,13 +1109,15 @@
     $('#import-form').addEventListener('submit', processImport);
     $('#share-button').addEventListener('click', handleShare);
     $('#session-open-button').addEventListener('click', () => openSession());
+    $('#session-pending').addEventListener('click', () => openSession());
+    $('#session-order').addEventListener('click', editSessionOrder);
     $('#session-search').addEventListener('input', renderSessionSongs);
     $('#session-songs').addEventListener('change', (event) => {
       const input = event.target.closest('input[data-session-song]');
       if (!input) return;
       if (input.checked) sessionSelected.add(input.dataset.sessionSong);
       else sessionSelected.delete(input.dataset.sessionSong);
-      $('#session-count').textContent = sessionSelected.size + '曲を選択中';
+      renderSessionOrder();
     });
     $('#session-save').addEventListener('click', saveSession);
     $('#session-copy').addEventListener('click', copySession);
@@ -1296,7 +1303,7 @@
     const personal = personalView();
     const button = (action, label, delta = '') => '<button type="button" class="button button-outline" data-action="' + action + '" data-id="' + escapeHtml(song.id) + '"' + (delta ? ' data-delta="' + delta + '"' : '') + '>' + label + '</button>';
     const fullKey = '<span class="key-chip">(' + signed(song.transpose) + ')</span> <span>' + escapeHtml(song.key || '未設定') + '</span> → <span class="key-chip">' + escapeHtml(key || '—') + '</span> / <span class="parallel-chip">' + escapeHtml(relative || '—') + '</span>';
-    return '<details class="song-card' + (!song.visible ? ' is-hidden-song' : '') + '" data-song-id="' + escapeHtml(song.id) + '" data-kana-group="' + kanaGroup(song) + '"><summary><button class="card-title song-title-search" type="button" data-action="search-menu" data-id="' + escapeHtml(song.id) + '" aria-haspopup="dialog" aria-controls="search-dialog" aria-label="' + escapeHtml(song.artist + ' ' + song.title + 'の検索先を選ぶ') + '">' + escapeHtml(song.title) + '</button><span class="card-artist">' + escapeHtml(song.artist) + (!song.visible ? '・非表示' : '') + '</span><span class="card-key">' + fullKey + '</span>' + (!personal && Number.isInteger(song.singingCount) ? '<span class="card-singing-count">歌唱履歴' + song.singingCount + '回</span>' : '') + (personal ? '<button class="button button-outline card-session-add" type="button" data-action="add-session" data-id="' + escapeHtml(song.id) + '" aria-label="' + escapeHtml(song.artist + ' ' + song.title + 'をセッションに追加') + '">＋ セッションに追加</button>' : '') + '<span class="card-chevron" aria-hidden="true">⌄</span></summary><div class="card-details">' +
+    return '<details class="song-card' + (!song.visible ? ' is-hidden-song' : '') + '" data-song-id="' + escapeHtml(song.id) + '" data-kana-group="' + kanaGroup(song) + '"><summary><button class="card-title song-title-search" type="button" data-action="search-menu" data-id="' + escapeHtml(song.id) + '" aria-haspopup="dialog" aria-controls="search-dialog" aria-label="' + escapeHtml(song.artist + ' ' + song.title + 'の検索先を選ぶ') + '">' + escapeHtml(song.title) + '</button><span class="card-artist">' + escapeHtml(song.artist) + (!song.visible ? '・非表示' : '') + '</span><span class="card-key">' + fullKey + '</span>' + (!personal && Number.isInteger(song.singingCount) ? '<span class="card-singing-count">歌唱履歴' + song.singingCount + '回</span>' : '') + (personal ? '<button class="button button-outline card-session-add" type="button" data-action="add-session" data-id="' + escapeHtml(song.id) + '" aria-label="' + escapeHtml(song.artist + ' ' + song.title + 'をセッションに追加') + '" aria-pressed="' + queuedSongs.has(song.id) + '">' + (queuedSongs.has(song.id) ? '✓ 選択中・取り消す' : '＋ セッションに追加') + '</button>' : '') + '<span class="card-chevron" aria-hidden="true">⌄</span></summary><div class="card-details">' +
       (personal ? presetSwitcher(song) + '<p class="card-reading">読み：' + escapeHtml(song.artistKana + ' / ' + song.songKana) + '</p><div class="card-transpose">' + button('transpose','− 半音下げる','-1') + button('transpose','＋ 半音上げる','1') + '</div>' : '') +
       '<p>最後に歌った日：' + escapeHtml(formatDate(song.lastSung)) + (personal ? ' ／ 記録 ' + Practice.get(song).history.length + '回' : '') + '</p>' +
       (personal ? '<p class="card-notes">備考：' + escapeHtml(song.notes || '未入力') + '</p>' : '') +
@@ -1310,17 +1317,100 @@
     return url.toString();
   }
 
+  let queueOwner = '';
+  let queuedSongs = new Set();
+
+  function updateSessionQueue() {
+    const owner = personalView() ? user.id : '';
+    if (queueOwner !== owner) {
+      queueOwner = owner;
+      queuedSongs = new Set();
+      if (owner) {
+        try {
+          const saved = JSON.parse(sessionStorage.getItem('session-queue:' + owner) || '[]');
+          if (Array.isArray(saved)) queuedSongs = new Set(saved);
+        } catch (_) { /* Selection still works in memory. */ }
+      }
+    }
+    if (owner && loadState === 'ready') {
+      const available = new Set(songs.map(song => song.id));
+      for (const id of queuedSongs) if (!available.has(id)) queuedSongs.delete(id);
+    }
+    const button = $('#session-pending');
+    button.classList.toggle('hidden', !owner || !queuedSongs.size || loadState !== 'ready');
+    button.textContent = 'セッションの選曲を確認（' + queuedSongs.size + '曲・未保存）';
+  }
+
+  function syncSessionQueue() {
+    try { sessionStorage.setItem('session-queue:' + queueOwner, JSON.stringify([...queuedSongs])); }
+    catch (_) { /* Selection still works in memory. */ }
+    updateSessionQueue();
+    document.querySelectorAll('.card-session-add').forEach(button => {
+      const queued = queuedSongs.has(button.dataset.id);
+      button.textContent = queued ? '✓ 選択中・取り消す' : '＋ セッションに追加';
+      button.setAttribute('aria-pressed', String(queued));
+    });
+  }
+
+  function queueSessionSong(song) {
+    if (sessionBusy) return announce('セッションの読み込み・保存が終わってからお試しください。');
+    const remove = queuedSongs.has(song.id);
+    if (remove) queuedSongs.delete(song.id);
+    else queuedSongs.add(song.id);
+    syncSessionQueue();
+    announce('「' + song.title + '」' + (remove ? 'の選択を取り消しました。' : 'を選択しました。選曲を確認して保存してください。'));
+  }
+
+  function renderSessionOrder() {
+    const byId = new Map(songs.map(song => [song.id, song]));
+    const selected = [...sessionSelected].map(id => byId.get(id)).filter(Boolean);
+    $('#session-count').textContent = '演奏順（' + selected.length + '曲）';
+    $('#session-order').innerHTML = selected.map((song, index) => {
+      const control = (action, label, disabled) => '<button type="button" class="button button-outline" data-order="' + action + '" aria-label="' + escapeHtml(song.title + 'を' + label) + '"' + (disabled ? ' disabled' : '') + '>' + label + '</button>';
+      return '<li data-order-id="' + escapeHtml(song.id) + '"><span><strong>' + (index + 1) + '. ' + escapeHtml(song.title) + '</strong><small>' + escapeHtml(song.artist) + (song.visible ? '' : ' ・非表示曲') + '</small></span><div>'
+        + control('up','上へ',index === 0) + control('down','下へ',index === selected.length - 1) + control('remove','外す',false) + '</div></li>';
+    }).join('') || '<li>「曲を追加・変更」から演奏する曲を選べます。</li>';
+  }
+
+  function editSessionOrder(event) {
+    const button = event.target.closest('button[data-order]');
+    if (!button || sessionBusy) return;
+    const ids = [...sessionSelected];
+    const id = button.closest('li').dataset.orderId;
+    const index = ids.indexOf(id);
+    if (index < 0) return;
+    const action = button.dataset.order;
+    const next = index + (action === 'up' ? -1 : 1);
+    if (action === 'remove') {
+      ids.splice(index, 1);
+      if (queuedSongs.delete(id)) syncSessionQueue();
+      $('#session-songs').querySelectorAll('input').forEach(input => {
+        if (input.dataset.sessionSong === id) input.checked = false;
+      });
+    } else {
+      if (next < 0 || next >= ids.length) return;
+      [ids[index], ids[next]] = [ids[next], ids[index]];
+    }
+    sessionSelected = new Set(ids);
+    renderSessionOrder();
+    if (action !== 'remove') {
+      const row = $('#session-order').children[next];
+      row.scrollIntoView({block:'nearest'});
+      row.querySelector('[data-order="' + action + '"]').focus({preventScroll:true});
+    }
+    $('#session-notice').textContent = '変更を反映するには「保存して共有」を押してください。';
+  }
+
   function renderSessionSongs() {
     const terms = normalizeReading($('#session-search').value).toLocaleLowerCase('ja').split(/\s+/u).filter(Boolean);
     const list = sortSongs(songs.slice(), 'artist').filter((song) => {
       const text = normalizeReading([song.artist, song.artistKana, song.title, song.songKana].join(' ')).toLocaleLowerCase('ja');
       return terms.every((term) => text.includes(term));
     });
-    $('#session-count').textContent = sessionSelected.size + '曲を選択中';
     $('#session-songs').innerHTML = list.map((song) => '<label class="session-song"><input type="checkbox" data-session-song="' + escapeHtml(song.id) + '"' + (sessionSelected.has(song.id) ? ' checked' : '') + '><span>' + escapeHtml(song.title) + '<small>' + escapeHtml(song.artist) + (song.visible ? '' : ' ・非表示曲') + '</small></span></label>').join('') || '<p class="subtle">該当する曲がありません。</p>';
   }
 
-  async function openSession(songId = '') {
+  async function openSession() {
     if (!personalView() || loadState !== 'ready' || sessionBusy) return;
     sessionBusy = true;
     const owner = user.id;
@@ -1332,19 +1422,22 @@
       sessionShareId = data?.share_id || '';
       const available = new Set(songs.map((song) => song.id));
       sessionSelected = new Set((data?.song_ids || []).filter((id) => available.has(id)));
-      const selectedSong = songs.find((song) => song.id === songId);
-      const alreadySelected = selectedSong && sessionSelected.has(selectedSong.id);
-      if (selectedSong) sessionSelected.add(selectedSong.id);
-      $('#session-notice').textContent = selectedSong
-        ? (alreadySelected ? '選んだ曲は追加済みです。' : '選んだ曲にチェックを入れました。「保存して共有」を押すと追加されます。')
-        : '';
+      const previousSize = sessionSelected.size;
+      for (const id of queuedSongs) if (available.has(id)) sessionSelected.add(id);
+      const added = sessionSelected.size - previousSize;
+      $('#session-notice').textContent = added ? added + '曲を末尾に追加しました。「保存して共有」で反映します。'
+        : queuedSongs.size ? '選んだ曲はすでに登録されています。' : '';
+      $('#session-picker').open = !sessionSelected.size;
+      renderSessionOrder();
       $('#session-title').value = data?.title || 'セッション曲リスト';
       $('#session-url').value = sessionShareId && data?.enabled ? sessionUrl(sessionShareId) : '';
       $('#session-stop').disabled = !data?.enabled;
-      $('#session-search').value = selectedSong?.title || '';
+      $('#session-search').value = '';
       $('#session-error').classList.add('hidden');
       renderSessionSongs();
       $('#session-dialog').showModal();
+      $('#session-dialog').scrollTop = 0;
+      $('#session-order').scrollTop = 0;
     } catch (_) { announce('セッションリストを読み込めませんでした。'); }
     finally { sessionBusy = false; }
   }
@@ -1357,6 +1450,7 @@
     if (!sessionSelected.size) return showError($('#session-error'), '共有する曲を選んでください。');
     sessionBusy = true;
     $('#session-save').disabled = true;
+    $('#session-order').inert = $('#session-picker').inert = $('#session-title').disabled = true;
     const owner = user.id;
     try {
       const ids = [...sessionSelected];
@@ -1366,13 +1460,20 @@
       if (!data?.ok) return showError($('#session-error'), '別の端末で更新されています。画面を開き直して内容をご確認ください。');
       sessionRevision = data.revision;
       sessionShareId = data.share_id;
+      queuedSongs.clear();
+      syncSessionQueue();
+      $('#session-notice').textContent = '演奏順を保存しました。';
       $('#session-url').value = sessionUrl(sessionShareId);
       $('#session-stop').disabled = false;
       $('#session-error').classList.add('hidden');
       try { await navigator.clipboard.writeText($('#session-url').value); announce('保存して共有URLをコピーしました。'); }
       catch (_) { $('#session-url').focus(); $('#session-url').select(); announce('保存しました。URLをコピーしてください。'); }
     } catch (_) { showError($('#session-error'), '保存できませんでした。通信状態を確認して再度お試しください。'); }
-    finally { sessionBusy = false; $('#session-save').disabled = false; }
+    finally {
+      sessionBusy = false;
+      $('#session-save').disabled = false;
+      $('#session-order').inert = $('#session-picker').inert = $('#session-title').disabled = false;
+    }
   }
 
   async function stopSession() {
@@ -1663,7 +1764,7 @@
     $('#operation-song-name').textContent = song.artist + ' / ' + song.title;
     const visibilityLabel = song.visible ? '閲覧用から非表示にする' : '閲覧用に表示する';
     $('#operation-items').innerHTML = [
-      ['toggle-visible', visibilityLabel], ['sung', '今日歌った'], ['add-session', 'セッションに追加'],
+      ['toggle-visible', visibilityLabel], ['sung', '今日歌った'], ['add-session', queuedSongs.has(song.id) ? 'セッション選択を取り消す' : 'セッションに追加'],
       ['edit', '編集'], ['delete', '削除']
     ].map(([action, label]) => actionButton(action, song.id, label, label)).join('');
     updateDataUi();

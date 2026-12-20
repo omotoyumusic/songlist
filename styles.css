@@ -487,3 +487,23 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   .session-modal .modal-actions { flex-wrap: wrap; }
   .session-modal .modal-actions .button { min-height: 44px; flex: 1 1 110px; }
 }
+#session-pending { display: flex; margin: 4px auto 8px; min-height: 44px; }
+.card-session-add[aria-pressed="true"] { background: #e4f5e9; border-color: #73b783; }
+#session-count { font-weight: 700; color: #245d38; margin-bottom: 6px; }
+#session-order { list-style: none; margin: 0; padding: 0; }
+#session-order li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; padding: 9px 10px; border-bottom: 1px solid #e5eee7; }
+#session-order li:last-child { border-bottom: 0; }
+#session-order li > span { flex: 1 1 120px; min-width: 0; overflow-wrap: anywhere; }
+#session-order small { display: block; color: #53715d; }
+#session-order li > div { display: flex; gap: 5px; margin-left: auto; }
+#session-order button { min-width: 44px; min-height: 44px; padding: 0 7px; font-size: 12px; }
+#session-order button:disabled { opacity: .35; }
+#session-picker summary { padding: 12px 0; font-weight: 600; color: #286a44; cursor: pointer; }
+#session-picker .field { margin-bottom: 8px; }
+#session-notice:empty { display: none; }
+#session-notice { color: #286a44; }
+.session-modal .modal-actions { position: sticky; bottom: 0; background: white; padding: 8px 0; }
+@media (max-width: 700px) {
+  .session-modal .field input { font-size: 16px; }
+  .session-modal #session-save { order: -1; flex-basis: 100%; }
+}

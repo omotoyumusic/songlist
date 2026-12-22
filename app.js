@@ -1121,7 +1121,6 @@
     document.querySelectorAll('dialog').forEach((dialog) => dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); }));
     document.addEventListener('keydown', (event) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); $('#search-input').focus(); }
-      if (event.key === 'Escape') document.querySelectorAll('dialog[open]').forEach((dialog) => dialog.close());
     });
     applyUrlFilters();
     setAuthMode('signup');
@@ -1356,7 +1355,7 @@
       const control = (action, label, disabled) => '<button type="button" class="button button-outline" data-order="' + action + '" aria-label="' + escapeHtml(song.title + 'を' + label) + '"' + (disabled ? ' disabled' : '') + '>' + label + '</button>';
       return '<li data-order-id="' + escapeHtml(song.id) + '"><span><strong>' + (index + 1) + '. ' + escapeHtml(song.title) + '</strong><small>' + escapeHtml(song.artist) + (song.visible ? '' : ' ・非表示曲') + '</small></span><div>'
         + control('up','上へ',index === 0) + control('down','下へ',index === selected.length - 1) + control('remove','外す',false) + '</div></li>';
-    }).join('') || '<li>「曲を追加・変更」から演奏する曲を選べます。</li>';
+    }).join('') || '<li>演奏する曲がまだありません。</li>';
   }
 
   function editSessionOrder(event) {
@@ -1558,7 +1557,6 @@
     $('#search-destinations').addEventListener('click', closeSearchMenu);
     $('#search-destinations').addEventListener('auxclick', closeSearchMenu);
     $('#search-destinations').addEventListener('click', (event) => {
-      if (event.target.closest('[data-action="add-session"]')) $('#search-dialog').close();
       void handleListAction(event);
     });
     $('#work-info-jasrac').addEventListener('click', (event) => {
@@ -2023,7 +2021,6 @@
     });
   }
 
-  const kanaSections = [...'あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん', '他'];
   const kanaRows = [['あ','あいうえお'],['か','かきくけこ'],['さ','さしすせそ'],['た','たちつてと'],['な','なにぬねの'],['は','はひふへほ'],['ま','まみむめも'],['や','やゆよ'],['ら','らりるれろ'],['わ','わをん'],['他','他']];
   const smallKana = { 'ぁ':'あ', 'ぃ':'い', 'ぅ':'う', 'ぇ':'え', 'ぉ':'お', 'っ':'つ', 'ゃ':'や', 'ゅ':'ゆ', 'ょ':'よ', 'ゎ':'わ', 'ゕ':'か', 'ゖ':'け', 'ゐ':'い', 'ゑ':'え' };
   const kanaNavigation = { targets:new Map(), enabled:false, dragging:false, pointerId:null, pointGroup:'', jumpedGroup:'', suppressedUntil:0, frame:0, feedbackTimer:0 };
@@ -2032,13 +2029,12 @@
     const reading = titleOrder ? song.songKana || song.title : song.artistKana || song.artist;
     const first = normalizeReading(reading).normalize('NFD').replace(/[\u3099\u309a]/gu,'').replace(/^[\s\p{P}\p{S}ー]+/u,'').charAt(0);
     const initial = smallKana[first] || first;
-    return initial && kanaSections.includes(initial) ? initial : '他';
+    return (initial && kanaRows.find(([, letters]) => letters.includes(initial))?.[0]) || '他';
   }
-  function kanaLabel(group) { return group === '他' ? '英数字・その他' : group; }
+  function kanaLabel(group) { return group === '他' ? '英数字・その他' : group + '行'; }
   function setKanaCurrent(group) {
     $('#kana-index').querySelectorAll('button').forEach((button) => {
-      const row = kanaRows.find(([initial, letters]) => initial === button.dataset.kanaRow && letters.includes(group));
-      if (row) button.setAttribute('aria-current','location');
+      if (button.dataset.kanaRow === group) button.setAttribute('aria-current','location');
       else button.removeAttribute('aria-current');
     });
   }
@@ -2055,11 +2051,10 @@
     const titleOrder = $('#sort-mode').value === 'title';
     nav.setAttribute('aria-label',(titleOrder ? '曲名' : 'アーティスト名') + 'の五十音インデックス');
     nav.querySelectorAll('button[data-kana-row]').forEach((button) => {
-      const row = kanaRows.find(([initial]) => initial === button.dataset.kanaRow);
-      const available = row && [...row[1]].some((letter) => kanaNavigation.targets.has(letter));
+      const available = kanaNavigation.targets.has(button.dataset.kanaRow);
       button.setAttribute('aria-controls',mobileLayout.matches ? 'mobile-song-list' : 'song-list');
       button.setAttribute('aria-disabled',String(!available));
-      button.setAttribute('aria-label',(button.dataset.kanaRow === '他' ? '英数字・その他' : button.dataset.kanaRow + '行') + (available ? '：上下にドラッグして文字を選択' : '：該当する曲なし'));
+      button.setAttribute('aria-label',(button.dataset.kanaRow === '他' ? '英数字・その他' : button.dataset.kanaRow + '行') + (available ? '：上下にドラッグして行を選択' : '：該当する曲なし'));
       button.tabIndex = available ? 0 : -1;
     });
     $('#mobile-song-list').classList.toggle('has-kana-index',kanaNavigation.enabled && mobileLayout.matches);
@@ -2116,8 +2111,6 @@
     window.clearTimeout(kanaNavigation.feedbackTimer);
     $('#kana-index-letter').textContent = group;
     $('#kana-index-caption').textContent = kanaNavigation.targets.has(group) ? kanaLabel(group) : '該当する曲なし';
-    const row = kanaRows.find(([, letters]) => letters.includes(group));
-    $('#kana-index-row').textContent = row ? [...row[1]].map((letter) => letter === group ? '【' + letter + '】' : '　' + letter + '　').join('\n') : '';
     $('#kana-index-feedback').classList.remove('hidden');
     if (!kanaNavigation.dragging) kanaNavigation.feedbackTimer = window.setTimeout(() => $('#kana-index-feedback').classList.add('hidden'),650);
   }
@@ -2132,7 +2125,7 @@
     if (!item) return;
     const controls = $('.library-controls');
     if (mobileLayout.matches) {
-      window.scrollTo({top:Math.max(0,window.scrollY+item.getBoundingClientRect().top-controls.offsetHeight-8),behavior:'auto'});
+      window.scrollTo({top:Math.max(0,window.scrollY+item.getBoundingClientRect().top-(window.visualViewport?.offsetTop || 0)-8),behavior:'auto'});
     } else {
       const container = $('#song-list');
       const rect = container.getBoundingClientRect();
@@ -2147,25 +2140,12 @@
     if (spoken) $('#kana-index-status').textContent = kanaLabel(group) + '、' + target.song.artist + '、' + target.song.title + 'へ移動しました。';
     scheduleKanaLayout();
   }
-  function moveKanaPointer(event, initial=false) {
+  function moveKanaPointer(event) {
     const nav = $('#kana-index');
-    if (!initial) {
-      const index = Math.max(0, Math.min(kanaSections.length - 1, kanaNavigation.anchorIndex + Math.round((event.clientY - kanaNavigation.anchorY) / 12)));
-      const group = kanaSections[index];
-      if (group === kanaNavigation.pointGroup) return;
-      kanaNavigation.pointGroup = group;
-      jumpKana(group);
-      return;
-    }
     const buttons = [...nav.querySelectorAll('button[data-kana-row]')];
     const button = buttons.find((item) => event.clientY < item.getBoundingClientRect().bottom) || buttons.at(-1);
     if (!button) return;
-    const row = kanaRows.find(([key]) => key === button.dataset.kanaRow);
-    const letters = [...(row?.[1] || '')];
-    if (!letters.length) return;
-    const group = letters.find((letter) => kanaNavigation.targets.has(letter)) || letters[0];
-    kanaNavigation.anchorY = event.clientY;
-    kanaNavigation.anchorIndex = kanaSections.indexOf(group);
+    const group = button.dataset.kanaRow;
     if (group === kanaNavigation.pointGroup) return;
     kanaNavigation.pointGroup = group;
     jumpKana(group);
@@ -2192,7 +2172,7 @@
       kanaNavigation.dragging=true; kanaNavigation.pointerId=event.pointerId;
       kanaNavigation.pointGroup=''; kanaNavigation.jumpedGroup='';
       nav.setPointerCapture(event.pointerId); nav.classList.add('is-dragging');
-      moveKanaPointer(event,true);
+      moveKanaPointer(event);
     });
     nav.addEventListener('pointermove',(event) => {
       if (!kanaNavigation.dragging || event.pointerId!==kanaNavigation.pointerId) return;
@@ -2204,9 +2184,7 @@
     nav.addEventListener('click',(event) => {
       const button=event.target.closest('button[data-kana-row]');
       if (!button || !kanaNavigation.enabled || (event.detail!==0 && Date.now()<kanaNavigation.suppressedUntil) || button.getAttribute('aria-disabled')==='true') return;
-      const row = kanaRows.find(([initial]) => initial === button.dataset.kanaRow);
-      const group = [...(row?.[1] || '')].find((letter) => kanaNavigation.targets.has(letter));
-      if (group) jumpKana(group,true);
+      jumpKana(button.dataset.kanaRow,true);
     });
     nav.addEventListener('keydown',(event) => {
       if (!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
@@ -2216,9 +2194,7 @@
       const current = buttons.indexOf(document.activeElement);
       const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : Math.max(0, Math.min(buttons.length - 1, current + (['ArrowDown','ArrowRight'].includes(event.key) ? 1 : -1)));
       buttons[next].focus({preventScroll:true});
-      const row = kanaRows.find(([initial]) => initial === buttons[next].dataset.kanaRow);
-      const group = [...(row?.[1] || '')].find((letter) => kanaNavigation.targets.has(letter));
-      if (group) jumpKana(group,true);
+      jumpKana(buttons[next].dataset.kanaRow,true);
     });
     window.addEventListener('scroll',scheduleKanaLayout,{passive:true});
     $('#song-list').addEventListener('scroll',scheduleKanaLayout,{passive:true});

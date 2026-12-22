@@ -392,7 +392,6 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .kana-index-feedback { position: fixed; z-index: 9; top: 50%; left: 50%; transform: translate(-50%,-50%); display: grid; place-items: center; gap: 8px; min-width: 122px; min-height: 122px; padding: 18px; border: 1px solid #c7dece; border-radius: 24px; color: #22623b; background: #f4fbf6f5; box-shadow: 0 8px 35px #17392626; pointer-events: none; }
 .kana-index-feedback strong { font-size: 54px; line-height: 1; }
 .kana-index-feedback span { color: #52755d; font-size: 12px; }
-.kana-index-feedback small { color: #52755d; font-size: 12px; white-space: pre-line; text-align: center; line-height: 1.65; }
 @media (min-width: 701px) {
   .table-wrap.has-kana-index { width: calc(100% - 44px); }
 }
@@ -534,5 +533,11 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   .card-key .key-chip, .card-key .parallel-chip { font-size: 11px; padding: 2px 3px; }
   .card-chevron { position: static; grid-area: arrow; text-align: center; font-size: 20px; }
   .card-singing-count { grid-column: 2; grid-row: 2; align-self: end; font-size: 9px; color: #667a6d; }
-  .song-card:has(.card-singing-count) .card-key { align-self: start; }
+  .song-card:has(.card-singing-count) .card-key { grid-row: 1; }
+  .song-card[open] .card-title, .song-card[open] .card-artist { white-space: normal; overflow-wrap: anywhere; }
+  .song-card[open] summary { grid-template-columns: minmax(0, 1fr) 32px; grid-template-areas: "title arrow" "artist arrow" "key arrow"; row-gap: 4px; padding-block: 8px; }
+  .song-card[open]:has(.card-singing-count) .card-key { grid-row: 3; }
+  .song-card[open] .card-singing-count { grid-column: 1; grid-row: 4; font-size: 12px; }
+  .card-key { min-width: 0; max-width: 45vw; overflow-x: auto; }
+  .song-card[open] .card-key { max-width: 100%; }
 }

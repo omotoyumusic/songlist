@@ -1370,8 +1370,8 @@
     $('#session-count').textContent = '演奏順（' + selected.length + '曲）';
     $('#session-order').innerHTML = selected.map((song, index) => {
       const control = (action, label, disabled) => '<button type="button" class="button button-outline" data-order="' + action + '" aria-label="' + escapeHtml(song.title + 'を' + label) + '"' + (disabled ? ' disabled' : '') + '>' + label + '</button>';
-      return '<li data-order-id="' + escapeHtml(song.id) + '"><span><strong>' + (index + 1) + '. ' + escapeHtml(song.title) + '</strong><small>' + escapeHtml(song.artist) + (song.visible ? '' : ' ・非表示曲') + '</small></span><div>'
-        + control('up','上へ',index === 0) + control('down','下へ',index === selected.length - 1) + control('remove','外す',false) + '</div></li>';
+      return '<li data-order-id="' + escapeHtml(song.id) + '"><span><strong><button type="button" class="session-title-search song-title-search" data-order="search" aria-haspopup="dialog">' + (index + 1) + '. ' + escapeHtml(song.title) + '</button></strong><small>' + escapeHtml(song.artist) + (song.visible ? '' : ' ・非表示曲') + '</small></span><div>'
+        + control('search','検索',false) + control('up','上へ',index === 0) + control('down','下へ',index === selected.length - 1) + control('remove','外す',false) + '</div></li>';
     }).join('') || '<li>演奏する曲がまだありません。</li>';
   }
 
@@ -1383,6 +1383,11 @@
     const index = ids.indexOf(id);
     if (index < 0) return;
     const action = button.dataset.order;
+    if (action === 'search') {
+      const song = songs.find(item => item.id === id);
+      if (song) openSearchMenu(song);
+      return;
+    }
     const next = index + (action === 'up' ? -1 : 1);
     if (action === 'remove') {
       ids.splice(index, 1);
@@ -1615,20 +1620,8 @@
     const date = new Date(); date.setDate(date.getDate() - days);
     return date.getFullYear() + '-' + String(date.getMonth()+1).padStart(2,'0') + '-' + String(date.getDate()).padStart(2,'0');
   }
-  function searchDestinations(song) {
-    const query = song.artist + ' ' + song.title;
-    return [
-      { label:'Chordwiki', href:'https://www.google.com/search?q=' + encodeURIComponent(query + ' Chordwiki') },
-      { label:'YouTube', href:'https://www.youtube.com/results?search_query=' + encodeURIComponent(query) },
-      { label:'YouTube カラオケ', href:'https://www.youtube.com/results?search_query=' + encodeURIComponent(query + ' カラオケ') },
-      { label:'コード譜', href:'https://www.google.com/search?q=' + encodeURIComponent(query + ' コード譜') },
-      { label:'歌詞', href:'https://www.google.com/search?q=' + encodeURIComponent(query + ' 歌詞') },
-      { label:'作詞作曲検索', href:'https://www.google.com/search?q=' + encodeURIComponent(query + ' 作詞 作曲') },
-      { label:'Wikipedia検索', href:'https://www.google.com/search?q=' + encodeURIComponent(query + ' Wikipedia') }
-    ];
-  }
   function searchLinks(song) {
-    const items = searchDestinations(song);
+    const items = window.SonglistCore.searchDestinations(song);
     const link = (item) => '<a class="button button-outline" href="' + escapeHtml(item.href) + '" target="_blank" rel="noopener noreferrer" aria-label="' + escapeHtml(item.ariaLabel || song.artist + ' ' + song.title + 'を' + item.label + 'で検索（新しいタブ）') + '">' + item.label + ' ↗</a>';
     const group = (name, labels) => '<section class="search-group"><h3>' + name + '</h3><div class="search-group-links">' + items.filter((item) => labels.includes(item.label)).map(link).join('') + '</div></section>';
     return group('動画', ['YouTube', 'YouTube カラオケ']) + group('歌詞・コード', ['Chordwiki', 'コード譜', '歌詞']) + group('楽曲情報', ['作詞作曲検索', 'Wikipedia検索']) + '<button type="button" class="button button-outline" data-action="work-info" data-id="' + escapeHtml(song.id) + '">楽曲情報</button>';

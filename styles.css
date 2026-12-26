@@ -548,3 +548,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 #random-song-key { color: #286a44; font-size: 15px; font-weight: 650; }
 .random-song-actions { flex-wrap: wrap; }
 .random-song-actions .button { flex: 1 1 120px; min-height: 44px; }
+
+.session-page-songs .session-page-search { grid-column: 2; grid-row: 1 / 4; align-self: center; min-height: 44px; }
+.session-title-search { font-weight: inherit; color: #203f2c; overflow-wrap: anywhere; }
+#session-order .session-title-search { padding: 0; min-height: 32px; font-size: 14px; text-align: left; }

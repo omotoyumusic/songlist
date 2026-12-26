@@ -6,9 +6,10 @@
   <meta name="theme-color" content="#107c41">
   <title>セッション曲リスト</title>
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=public-session-7">
+  <link rel="stylesheet" href="styles.css?v=session-search-8">
   <script src="config.js"></script>
-  <script defer src="session.js?v=public-session-7"></script>
+  <script defer src="songlist-core.js?v=session-search-8"></script>
+  <script defer src="session.js?v=session-search-8"></script>
 </head>
 <body>
   <header class="topbar"><a class="brand" href="./">song<span class="brand-light">list</span></a></header>
@@ -20,5 +21,13 @@
       <ol id="session-page-songs" class="session-page-songs"></ol>
     </section>
   </main>
+  <dialog id="session-search-dialog" class="modal search-modal" aria-labelledby="session-search-title">
+    <div class="dialog-content">
+      <div class="modal-heading"><h2 id="session-search-title">検索先を選ぶ</h2><button id="session-search-close" class="icon-button" type="button" aria-label="閉じる">×</button></div>
+      <p id="session-search-song"></p>
+      <div id="session-search-destinations" class="search-destinations"></div>
+      <p class="subtle">検索先は新しいタブで開きます。</p>
+    </div>
+  </dialog>
 </body>
 </html>

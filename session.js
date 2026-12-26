@@ -23,6 +23,45 @@
     const shift = Number(song.transpose) || 0;
     return notes[((pitches[tonic] + shift) % 12 + 12) % 12] + (minor ? 'm' : '');
   }
+  const searchDialog = document.querySelector('#session-search-dialog');
+  const destinations = document.querySelector('#session-search-destinations');
+  document.querySelector('#session-search-close').addEventListener('click', () => searchDialog.close());
+  searchDialog.addEventListener('click', event => {
+    if (event.target === searchDialog || event.target.closest('a[href]')) searchDialog.close();
+  });
+  searchDialog.addEventListener('auxclick', event => {
+    if (event.button === 1 && event.target.closest('a[href]')) searchDialog.close();
+  });
+  function openSearch(song) {
+    document.querySelector('#session-search-song').textContent = song.artist + ' / ' + song.title;
+    destinations.replaceChildren();
+    const items = window.SonglistCore.searchDestinations(song);
+    for (const [name, labels] of [
+      ['動画', ['YouTube', 'YouTube カラオケ']],
+      ['歌詞・コード', ['Chordwiki', 'コード譜', '歌詞']],
+      ['楽曲情報', ['作詞作曲検索', 'Wikipedia検索']]
+    ]) {
+      const group = document.createElement('section');
+      group.className = 'search-group';
+      const heading = document.createElement('h3');
+      heading.textContent = name;
+      const links = document.createElement('div');
+      links.className = 'search-group-links';
+      for (const option of items.filter(item => labels.includes(item.label))) {
+        const link = document.createElement('a');
+        link.className = 'button button-outline';
+        link.href = option.href;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = option.label + ' ↗';
+        links.append(link);
+      }
+      group.append(heading, links);
+      destinations.append(group);
+    }
+    searchDialog.showModal();
+  }
+
   async function load() {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id || '') || !config.supabaseUrl || !config.supabaseAnonKey) throw new Error();
     const headers = {apikey:config.supabaseAnonKey,'Content-Type':'application/json'};
@@ -40,15 +79,24 @@
     for (const song of data.songs) {
       const item = document.createElement('li');
       const title = document.createElement('strong');
-      title.textContent = song.title;
+      const titleButton = document.createElement('button');
+      titleButton.type = 'button';
+      titleButton.className = 'song-title-search session-title-search';
+      titleButton.textContent = song.title;
+      titleButton.setAttribute('aria-haspopup', 'dialog');
+      titleButton.addEventListener('click', () => openSearch(song));
+      title.append(titleButton);
       const artist = document.createElement('span');
       artist.textContent = song.artist;
       const key = document.createElement('small');
       const shift = Number(song.transpose) || 0;
       key.textContent = '(' + (shift === 0 ? '±0' : shift > 0 ? '+' + shift : shift) + ') ' + (song.key || '未設定') + ' → ' + sungKey(song);
-      const search = document.createElement('a');
-      search.href = 'https://www.google.com/search?q=' + encodeURIComponent(song.artist + ' ' + song.title + ' Chordwiki');
-      search.target = '_blank'; search.rel = 'noopener noreferrer'; search.textContent = 'コード譜を検索';
+      const search = document.createElement('button');
+      search.type = 'button';
+      search.className = 'button button-outline session-page-search';
+      search.textContent = '検索';
+      search.setAttribute('aria-haspopup', 'dialog');
+      search.addEventListener('click', () => openSearch(song));
       item.append(title,artist,key,search); list.append(item);
     }
   }

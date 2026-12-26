@@ -279,6 +279,7 @@
     if ($('#review-dialog').open && (personalView() || sharedListMode)) renderReview();
     const list = filteredSongs();
     updateKanaIndex(list);
+    $('#random-song-button').disabled = loadState !== 'ready' || !list.length;
     const canEdit = personalView();
     const countScope = canEdit ? songs : songs.filter((song) => song.visible);
     const artistCount = new Set(countScope.map((song) => song.artist)).size;
@@ -1114,6 +1115,16 @@
     });
     $('#import-form').addEventListener('submit', processImport);
     $('#share-button').addEventListener('click', handleShare);
+    $('#random-song-button').addEventListener('click', () => {
+      randomSongId = '';
+      drawRandomSong();
+      $('#random-song-dialog').showModal();
+    });
+    $('#random-song-again').addEventListener('click', drawRandomSong);
+    $('#random-song-search').addEventListener('click', () => openRandomSongAction(openSearchMenu));
+    $('#random-song-settings').addEventListener('click', () => {
+      if (canMutate()) openRandomSongAction(openOperationMenu);
+    });
     $('#session-open-button').addEventListener('click', () => openSession());
     $('#session-pending').addEventListener('click', () => openSession());
     $('#session-order').addEventListener('click', editSessionOrder);
@@ -1730,6 +1741,37 @@
       $('#work-info-jasrac').innerHTML = '<div class="work-info-result"><strong>' + escapeHtml(work.title) + '</strong><br>' + escapeHtml(work.artist || work.author || '') + '<br>作品コード：' + escapeHtml(work.code) + '<br>配信の管理状況：' + escapeHtml(work.management) + (work.note ? '<br><small>' + escapeHtml(work.note) + '</small>' : '') + '</div>';
     } catch (error) { if (currentWorkInfo === state && state.detailRequest === request) $('#work-info-jasrac').textContent = error.message || '作品の管理状況を確認できませんでした。'; }
   }
+  let randomSongId = '';
+  function pickRandomSong(candidates, previousId) {
+    const available = candidates.length > 1
+      ? candidates.filter(song => song.id !== previousId)
+      : candidates;
+    return available[Math.floor(Math.random() * available.length)];
+  }
+
+  function drawRandomSong() {
+    const candidates = loadState === 'ready' ? filteredSongs() : [];
+    const song = pickRandomSong(candidates, randomSongId);
+    randomSongId = song?.id || '';
+    $('#random-song-count').textContent = '対象 ' + candidates.length.toLocaleString('ja-JP') + '曲（現在の絞り込み）';
+    $('#random-song-title').textContent = song?.title || '対象の曲がありません';
+    $('#random-song-artist').textContent = song?.artist || '';
+    const key = song ? sungKey(song) : '';
+    $('#random-song-key').textContent = song
+      ? '(' + signed(song.transpose) + ') ' + (song.key || '未設定') + ' → ' + (key || '—') + ' / ' + (parallelKey(key) || '—')
+      : '';
+    $('#random-song-again').disabled = candidates.length < 2;
+    $('#random-song-search').disabled = !song;
+    $('#random-song-settings').classList.toggle('hidden', !personalView() || !song);
+  }
+
+  function openRandomSongAction(action) {
+    const song = loadState === 'ready' && filteredSongs().find(item => item.id === randomSongId);
+    if (!song) { drawRandomSong(); return; }
+    $('#random-song-dialog').close();
+    action(song);
+  }
+
   function openSearchMenu(song) {
     $('#search-song-name').textContent = song.artist + ' / ' + song.title;
     $('#search-dialog-title').textContent = '検索先を選ぶ';

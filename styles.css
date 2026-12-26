@@ -541,3 +541,10 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   .card-key { min-width: 0; max-width: 45vw; overflow-x: auto; }
   .song-card[open] .card-key { max-width: 100%; }
 }
+
+.random-song-result { display: grid; gap: 8px; padding: 20px 16px; margin: 12px 0; border: 1px solid #d7e8dc; border-radius: 12px; background: #f4faf5; overflow-wrap: anywhere; }
+#random-song-title { font-size: 22px; color: #203f2c; }
+#random-song-artist { color: #526a5b; font-size: 14px; }
+#random-song-key { color: #286a44; font-size: 15px; font-weight: 650; }
+.random-song-actions { flex-wrap: wrap; }
+.random-song-actions .button { flex: 1 1 120px; min-height: 44px; }

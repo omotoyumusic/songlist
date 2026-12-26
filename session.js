@@ -1,6 +1,13 @@
 (() => {
   const config = window.SONGLIST_CONFIG || {};
-  const id = new URLSearchParams(location.search).get('id');
+  const params = new URLSearchParams(location.search);
+  const listId = params.get('list');
+  const id = listId || params.get('id');
+  if (listId) {
+    const back = document.querySelector('#session-back');
+    back.href = './?list=' + encodeURIComponent(listId);
+    back.hidden = false;
+  }
   const status = document.querySelector('#session-page-status');
   const list = document.querySelector('#session-page-songs');
   const pitches = {C:0,'B#':0,'C#':1,Db:1,D:2,'D#':3,Eb:3,E:4,Fb:4,'E#':5,F:5,'F#':6,Gb:6,G:7,'G#':8,Ab:8,A:9,'A#':10,Bb:10,B:11,Cb:11};
@@ -20,11 +27,12 @@
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id || '') || !config.supabaseUrl || !config.supabaseAnonKey) throw new Error();
     const headers = {apikey:config.supabaseAnonKey,'Content-Type':'application/json'};
     if (config.supabaseAnonKey.startsWith('eyJ')) headers.Authorization = 'Bearer ' + config.supabaseAnonKey;
-    const response = await fetch(config.supabaseUrl.replace(/\/+$/u,'') + '/rest/v1/rpc/get_public_session', {
+    const response = await fetch(config.supabaseUrl.replace(/\/+$/u,'') + '/rest/v1/rpc/' + (listId ? 'get_public_session_for_list' : 'get_public_session'), {
       method:'POST',headers,body:JSON.stringify({p_share_id:id}),credentials:'omit',cache:'no-store'
     });
     if (!response.ok) throw new Error();
     const data = (await response.json())[0];
+    if (!data && listId) { status.textContent = '共有中のセッション曲リストはありません。'; return; }
     if (!data || !Array.isArray(data.songs)) throw new Error();
     document.querySelector('#session-page-title').textContent = data.title;
     document.title = data.title + ' | ソングリスト';

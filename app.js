@@ -354,6 +354,12 @@
     const canShowApp = Boolean(user || sharedListMode);
     if (!user) document.querySelectorAll('dialog[open]').forEach((d) => d.close());
     $('#review-open-button').classList.toggle('hidden', !canShowApp);
+    $('#public-session-link').classList.toggle('hidden', !sharedListMode);
+    if (sharedListMode) {
+      const url = new URL('session.html', window.location.href);
+      url.searchParams.set('list', new URLSearchParams(window.location.search).get('list'));
+      $('#public-session-link').href = url.toString();
+    }
     $('#auth-gate').classList.toggle('hidden', canShowApp || recoveryMode);
     $('#recovery-gate').classList.toggle('hidden', !recoveryMode);
     $('#app-shell').classList.toggle('hidden', !canShowApp || recoveryMode);

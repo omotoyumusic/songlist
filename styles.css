@@ -552,3 +552,16 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .session-page-songs .session-page-search { grid-column: 2; grid-row: 1 / 4; align-self: center; min-height: 44px; }
 .session-title-search { font-weight: inherit; color: #203f2c; overflow-wrap: anywhere; }
 #session-order .session-title-search { padding: 0; min-height: 32px; font-size: 14px; text-align: left; }
+
+.quick-song-actions { display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; }
+.quick-sung.recorded-today { background: #d9efe0; border-color: #7db68d; }
+.song-tags { display: flex; flex-wrap: wrap; gap: 3px; min-width: 0; }
+.song-tag { color: #315e40; background: #e8f3ea; padding: 1px 6px; border-radius: 5px; font-size: 11px; overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+  .song-card:has(.quick-song-actions) summary { grid-template-columns: minmax(0, 1fr) auto 66px 18px; grid-template-areas: "title key actions arrow" "artist key actions arrow"; column-gap: 3px; }
+  .song-card summary .quick-song-actions { grid-area: actions; gap: 2px; }
+  .song-card summary .operation-menu-button { width: 32px; height: 44px; }
+  .song-card:has(.quick-song-actions)[open] summary { grid-template-columns: minmax(0, 1fr) 66px 18px; grid-template-areas: "title actions arrow" "artist actions arrow" "key key key"; }
+  .song-card:has(.quick-song-actions) .card-key { max-width: 36vw; }
+  .song-card:has(.quick-song-actions)[open] .card-key { max-width: 100%; }
+}

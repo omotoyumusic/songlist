@@ -212,12 +212,32 @@
     });
   }
 
+  function songTags(song) {
+    return Array.isArray(song?.extra?.tags)
+      ? [...new Set(song.extra.tags.filter(tag => typeof tag === 'string').map(tag => tag.trim()).filter(Boolean))]
+      : [];
+  }
+
+  function tagMarkup(song) {
+    const tags = personalView() ? songTags(song) : [];
+    return tags.length ? '<div class="song-tags">' + tags.map(tag => '<span class="song-tag">' + escapeHtml(tag) + '</span>').join('') + '</div>' : '';
+  }
+
+  function quickSongActions(song) {
+    const id = escapeHtml(song.id);
+    const name = escapeHtml(song.title);
+    const recorded = song.lastSung === localDate();
+    return '<span class="quick-song-actions"><button type="button" class="operation-menu-button quick-sung' + (recorded ? ' recorded-today' : '') + '" data-action="quick-sung" data-id="' + id + '" title="今日歌った" aria-label="' + name + 'を今日歌ったとして記録">☑️</button><button type="button" class="operation-menu-button" data-action="operation-menu" data-id="' + id + '" aria-haspopup="dialog" aria-controls="operation-dialog" title="曲の設定" aria-label="' + name + 'の設定">⚙️</button></span>';
+  }
+
   function filteredSongs() {
     const terms = normalizeReading($('#search-input').value).toLocaleLowerCase('ja').split(/\s+/u).filter(Boolean);
     const showHidden = personalView() && $('#show-hidden').checked;
     const artistFilter = $('#artist-filter').value;
+    const tagFilter = personalView() ? $('#tag-filter').value : '';
     const list = songs.filter((song) => {
       if (artistFilter && song.artist !== artistFilter) return false;
+      if (tagFilter && !songTags(song).includes(tagFilter)) return false;
         const practiceFilter = $('#practice-filter').value;
         if (practiceFilter === 'never' && song.lastSung) return false;
         if (practiceFilter === 'recent' && (!song.lastSung || song.lastSung < dateBefore(30))) return false;
@@ -225,7 +245,7 @@
       if (!song.visible && !showHidden) return false;
       if (!terms.length) return true;
       const searchable = [song.artist, song.artistKana, song.title, song.songKana, song.key, sungKey(song)];
-      if (personalView()) searchable.push(song.notes);
+      if (personalView()) searchable.push(song.notes, ...songTags(song));
       const fields = searchable.map((value) => normalizeReading(value).toLocaleLowerCase('ja'));
       return terms.every((term) => fields.some((value) => value.includes(term)));
     });
@@ -242,7 +262,7 @@
     const original = song.key || '—';
     const chordSearch = '<button class="search-menu-button" type="button" data-action="search-menu" data-id="' + escapeHtml(song.id) + '" title="Chordwiki・YouTube・カラオケ・コード譜・歌詞・JASRAC" aria-label="' + escapeHtml(song.title) + 'を検索">検索 ▾</button>';
     const searchCell = '<td class="search-cell"><div class="row-actions search-actions">' + chordSearch + '</div></td>';
-    const actionCell = personalView() ? '<td class="operations-cell"><button class="operation-menu-button" type="button" data-action="operation-menu" data-id="' + escapeHtml(song.id) + '" aria-haspopup="dialog" aria-controls="operation-dialog" aria-label="' + escapeHtml(song.artist + ' ' + song.title + 'の操作') + '" title="曲の操作"><span aria-hidden="true">⚙️</span></button></td>' : '';
+    const actionCell = personalView() ? '<td class="operations-cell">' + quickSongActions(song) + '</td>' : '';
     const transposeLabel = '(' + signed(song.transpose) + ')';
     const quickKey = personalView()
       ? '<span class="transpose-label key-chip">' + escapeHtml(transposeLabel) + '</span><span class="base-key">' + escapeHtml(original) + '</span><span class="key-arrow">→</span><button class="key-nudge" type="button" data-action="transpose" data-delta="-1" data-id="' + escapeHtml(song.id) + '" aria-label="半音下げる">−</button><span class="key-chip" title="自分が歌うキー">' + escapeHtml(key || '—') + '</span><button class="key-nudge" type="button" data-action="transpose" data-delta="1" data-id="' + escapeHtml(song.id) + '" aria-label="半音上げる">＋</button><span class="parallel-link">/</span><span class="parallel-chip" title="平行調">' + escapeHtml(relative || '—') + '</span>'
@@ -254,7 +274,7 @@
     const artistAddButton = personalView() ? '<button class="artist-add-button" type="button" data-action="add-artist" data-id="' + escapeHtml(song.id) + '" title="このアーティストの曲を追加" aria-label="' + escapeHtml(song.artist) + 'の曲を追加"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>' : '';
     return '<tr class="' + (song.visible ? '' : 'is-hidden-song') + '" data-song-id="' + escapeHtml(song.id) + '" data-kana-group="' + kanaGroup(song) + '">' +
       '<td><div class="artist-cell"><div class="artist-main"><div class="artist-info"><div class="cell-scroll"><span class="artist-name" title="' + escapeHtml(song.artist) + '">' + escapeHtml(song.artist) + hiddenMark + '</span></div>' + artistReading + '</div>' + artistAddButton + '</div></div></td>' +
-      '<td><div class="song-cell"><div class="cell-scroll"><button class="song-name song-title-search" type="button" data-action="search-menu" data-id="' + escapeHtml(song.id) + '" aria-haspopup="dialog" aria-controls="search-dialog" aria-label="' + escapeHtml(song.artist + ' ' + song.title + 'の検索先を選ぶ') + '">' + escapeHtml(song.title) + '</button></div>' + songReading + '</div></td>' +
+      '<td><div class="song-cell"><div class="cell-scroll"><button class="song-name song-title-search" type="button" data-action="search-menu" data-id="' + escapeHtml(song.id) + '" aria-haspopup="dialog" aria-controls="search-dialog" aria-label="' + escapeHtml(song.artist + ' ' + song.title + 'の検索先を選ぶ') + '">' + escapeHtml(song.title) + '</button></div>' + songReading + tagMarkup(song) + '</div></td>' +
       '<td class="key-column-cell"><div class="key-stack"><div class="key-cell">' + quickKey + '</div>' + (personalView() ? presetSwitcher(song) : '') + '</div></td>' +
       searchCell +
       '<td class="last-cell"><div class="cell-scroll date-scroll"><span class="date-cell ' + (song.lastSung ? 'date-recorded' : 'date-empty') + '">' + escapeHtml(formatDate(song.lastSung)) + '</span>' + (personalView() ? '<button class="history-link" type="button" data-action="history" data-id="' + escapeHtml(song.id) + '">履歴 ' + Practice.get(song).history.length + '回</button>' : (Number.isInteger(song.singingCount) ? '<span class="public-singing-count">歌唱履歴' + song.singingCount + '回</span>' : '')) + '</div></td>' +
@@ -266,6 +286,7 @@
     const generation = ++listRenderGeneration;
     incrementalList = null;
     updateArtistOptions();
+    updateTagOptions();
     const scope = sharedListMode ? 'share:' + new URLSearchParams(window.location.search).get('list') : 'user:' + (user?.id || '');
     if (renderedListScope !== scope) openMobileSongs.clear();
     else document.querySelectorAll('.song-card').forEach((card) => {
@@ -285,7 +306,7 @@
     const artistCount = new Set(countScope.map((song) => song.artist)).size;
     $('#artist-count').textContent = artistCount.toLocaleString('ja-JP');
     $('#song-count').textContent = countScope.length.toLocaleString('ja-JP');
-    const isFiltered = Boolean($('#search-input').value.trim() || $('#artist-filter').value || $('#practice-filter').value);
+    const isFiltered = Boolean($('#search-input').value.trim() || $('#artist-filter').value || $('#practice-filter').value || (personalView() && $('#tag-filter').value));
     $('#search-clear').classList.toggle('hidden', !isFiltered);
     $('#result-count').textContent = isFiltered ? '検索結果 ' + list.length.toLocaleString('ja-JP') + ' 曲' : '全 ' + list.length.toLocaleString('ja-JP') + ' 曲';
     $('.sort-note').innerHTML = '<span class="sort-symbol">↕</span> ' + ({ artist: 'アーティスト五十音順', title: '曲名五十音順', recent: '最後に歌った日順', count: '歌唱回数が多い順' }[$('#sort-mode').value] || 'アーティスト五十音順');
@@ -603,6 +624,7 @@
     updateTransposeOutput();
     $('#last-sung').value = formatDate(editing ? song.lastSung : '');
     $('#song-notes').value = editing ? song.notes : '';
+    $('#song-tags').value = editing ? songTags(song).join(', ') : '';
     $('#song-visible').checked = editing ? song.visible : true;
     $('#form-error').classList.add('hidden');
     $('#song-dialog').showModal();
@@ -628,6 +650,10 @@
       showError($('#form-error'), 'アーティスト名・曲名と、それぞれの読み仮名を入力してください。');
       return;
     }
+    const tags = [...new Set($('#song-tags').value.split(/[,、，]/u).map(tag => tag.trim()).filter(Boolean))];
+    if (tags.length > 20 || tags.some(tag => tag.length > 40)) {
+      return showError($('#form-error'), 'タグは20個まで、1個40文字以内で入力してください。');
+    }
     if (!validateEditorPresets()) return;
     const practice = { ...editorPractice, history: previous ? Practice.get(previous).history : [] };
     practice.presets.find((p) => p.id === practice.activePresetId).transpose = Number($('#transpose-value').value);
@@ -639,7 +665,7 @@
       lastSung: previous?.lastSung || '',
       notes: $('#song-notes').value.trim(),
       visible: $('#song-visible').checked,
-      extra: { ...(previous?.extra || {}), practice }
+      extra: { ...(previous?.extra || {}), practice, tags }
     });
     const duplicate = songs.find((item) => item.id !== id && songIdentity(item) === songIdentity(song));
     if (duplicate) {
@@ -665,7 +691,7 @@
     if (!song) return;
     if (action === 'search-menu') { event.preventDefault(); return openSearchMenu(song); }
     if (action === 'work-info') { event.preventDefault(); return openWorkInfo(song); }
-    if (action === 'operation-menu') { if (canMutate()) openOperationMenu(song); return; }
+    if (action === 'operation-menu') { event.preventDefault(); if (canMutate()) openOperationMenu(song); return; }
     if (action === 'history') return openHistory(song.id);
     if (action === 'add-session') {
       event.preventDefault();
@@ -676,7 +702,7 @@
     if (action === 'add-artist') return openSongDialog(null, { artist: song.artist, artistKana: song.artistKana });
     if (action === 'edit') return openSongDialog(song);
     if (action === 'key-settings') { openSongDialog(song); $('#preset-editor').open = true; $('#preset-choice').focus(); return; }
-    if (action === 'sung') return recordToday(song);
+    if (action === 'sung' || action === 'quick-sung') { event.preventDefault(); return recordToday(song, action === 'quick-sung'); }
     let next = songs;
     if (action === 'delete') {
       if (!window.confirm('「' + song.artist + ' / ' + song.title + '」を削除しますか？')) return;
@@ -1074,7 +1100,7 @@
     setupPracticeEvents();
     setupKanaIndex();
     $('#empty-add').addEventListener('click', () => { if (personalView()) openSongDialog(null); });
-    const clearSearch = () => { $('#search-input').value = ''; $('#artist-filter').value = ''; $('#practice-filter').value = ''; pageLimit = 100; render(); $('#search-input').focus(); };
+    const clearSearch = () => { $('#search-input').value = ''; $('#artist-filter').value = ''; $('#practice-filter').value = ''; $('#tag-filter').value = ''; pageLimit = 100; render(); $('#search-input').focus(); };
     $('#search-clear').addEventListener('click', clearSearch);
     $('#empty-clear').addEventListener('click', clearSearch);
     $('#search-input').addEventListener('keydown', (event) => { if (event.key === 'Escape') clearSearch(); });
@@ -1261,6 +1287,17 @@
     if (!dirty) finishDraft(user.id);
     render(); if (dirty) await persistSongs();
   }
+  function updateTagOptions() {
+    const select = $('#tag-filter');
+    const selected = select.value;
+    const tags = personalView() ? [...new Set(songs.flatMap(songTags))].sort(collator.compare) : [];
+    const markup = '<option value="">全タグ</option>' + tags.map(tag => '<option value="' + escapeHtml(tag) + '">' + escapeHtml(tag) + '</option>').join('');
+    if (select.innerHTML !== markup) {
+      select.innerHTML = markup;
+      if (tags.includes(selected)) select.value = selected;
+    }
+  }
+
   function updateArtistOptions() {
     const readings = new Map();
     for (const song of songs) {
@@ -1311,10 +1348,10 @@
     const personal = personalView();
     const button = (action, label, delta = '') => '<button type="button" class="button button-outline" data-action="' + action + '" data-id="' + escapeHtml(song.id) + '"' + (delta ? ' data-delta="' + delta + '"' : '') + '>' + label + '</button>';
     const fullKey = '<span class="key-chip">(' + signed(song.transpose) + ')</span> <span>' + escapeHtml(song.key || '未設定') + '</span> → <span class="key-chip">' + escapeHtml(key || '—') + '</span> / <span class="parallel-chip">' + escapeHtml(relative || '—') + '</span>';
-    return '<details class="song-card' + (!song.visible ? ' is-hidden-song' : '') + '" data-song-id="' + escapeHtml(song.id) + '" data-kana-group="' + kanaGroup(song) + '"><summary><button class="card-title song-title-search" type="button" data-action="search-menu" data-id="' + escapeHtml(song.id) + '" aria-haspopup="dialog" aria-controls="search-dialog" aria-label="' + escapeHtml(song.artist + ' ' + song.title + 'の検索先を選ぶ') + '">' + escapeHtml(song.title) + '</button><span class="card-artist">' + escapeHtml(song.artist) + (!song.visible ? '・非表示' : '') + '</span><span class="card-key">' + fullKey + '</span>' + (!personal && Number.isInteger(song.singingCount) ? '<span class="card-singing-count">歌唱履歴' + song.singingCount + '回</span>' : '') + '<span class="card-chevron" aria-hidden="true">⌄</span></summary><div class="card-details">' +
+    return '<details class="song-card' + (!song.visible ? ' is-hidden-song' : '') + '" data-song-id="' + escapeHtml(song.id) + '" data-kana-group="' + kanaGroup(song) + '"><summary><button class="card-title song-title-search" type="button" data-action="search-menu" data-id="' + escapeHtml(song.id) + '" aria-haspopup="dialog" aria-controls="search-dialog" aria-label="' + escapeHtml(song.artist + ' ' + song.title + 'の検索先を選ぶ') + '">' + escapeHtml(song.title) + '</button><span class="card-artist">' + escapeHtml(song.artist) + (!song.visible ? '・非表示' : '') + '</span><span class="card-key">' + fullKey + '</span>' + (!personal && Number.isInteger(song.singingCount) ? '<span class="card-singing-count">歌唱履歴' + song.singingCount + '回</span>' : '') + (personal ? quickSongActions(song) : '') + '<span class="card-chevron" aria-hidden="true">⌄</span></summary><div class="card-details">' +
       (personal ? presetSwitcher(song) + '<p class="card-reading">読み：' + escapeHtml(song.artistKana + ' / ' + song.songKana) + '</p><div class="card-transpose">' + button('transpose','− 半音下げる','-1') + button('transpose','＋ 半音上げる','1') + '</div>' : '') +
       '<p>最後に歌った日：' + escapeHtml(formatDate(song.lastSung)) + (personal ? ' ／ 記録 ' + Practice.get(song).history.length + '回' : '') + '</p>' +
-      (personal ? '<p class="card-notes">備考：' + escapeHtml(song.notes || '未入力') + '</p>' : '') +
+      tagMarkup(song) + (personal ? '<p class="card-notes">備考：' + escapeHtml(song.notes || '未入力') + '</p>' : '') +
       '<div class="card-search-actions">' + searchLinks(song) + '</div><div class="card-actions">' + (personal ? button('operation-menu','⚙️ 設定') + button('sung','今日歌った') + button('history','歌唱履歴') + button('edit','編集') + button('add-artist','同じ歌手の曲を追加') + button('toggle-visible',song.visible ? '閲覧用から非表示' : '閲覧用に表示') + button('delete','削除') : '') + '</div></div></details>';
   }
 
@@ -1600,6 +1637,7 @@
     $('#conflict-form').addEventListener('submit', resolveConflicts);
     $('#mobile-song-list').addEventListener('click', handleListAction);
     $('#artist-filter').addEventListener('change', () => { pageLimit = 100; render(); });
+    $('#tag-filter').addEventListener('change', () => { pageLimit = 100; render(); });
     $('#artist-picker').addEventListener('input', chooseArtist);
     $('#duplicate-edit').addEventListener('click', () => openSongDialog(songs.find((s) => s.id === $('#duplicate-edit').dataset.id)));
     $('#artist-manage-button').addEventListener('click', openArtistManager);
@@ -1796,7 +1834,7 @@
       ['search', measure('.search-menu-button, .search-heading .fit-heading')],
       ['last', measure('.date-scroll, .last-heading .fit-heading')]
     ];
-    if (table.classList.contains('owner-list')) widths.push(['actions', measure('.operation-menu-button, .actions-heading .fit-heading')]);
+    if (table.classList.contains('owner-list')) widths.push(['actions', measure('.quick-song-actions, .actions-heading .fit-heading')]);
     widths.forEach(([name, width]) => table.style.setProperty('--' + name + '-column-width', width + 'px'));
     scheduleKanaLayout();
   }
@@ -1830,9 +1868,9 @@
     const next = Practice.setPreset(song,select.value);
     if (commitSongs(songs.map((s) => s.id === song.id ? next : s))) await persistSongs();
   }
-  async function recordToday(song) {
+  async function recordToday(song, quick = false) {
     const today = localDate(), previous = Practice.get(song).history;
-    if (previous.some((r) => r.date === today) && !window.confirm('今日の記録があります。もう1回歌った記録を追加しますか？')) return;
+    if (!quick && previous.some((r) => r.date === today) && !window.confirm('今日の記録があります。もう1回歌った記録を追加しますか？')) return;
     const updated = Practice.addRecord(song,today,crypto.randomUUID());
     if (!commitSongs(songs.map((s) => s.id === song.id ? updated : s))) return;
     if (await persistSongs()) announce('今日の歌唱を記録しました（記録 ' + Practice.get(updated).history.length + '回）。');

@@ -12,11 +12,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=song-tags-9">
+  <link rel="stylesheet" href="styles.css?v=practice-request-10">
   <script src="config.js"></script>
-  <script defer src="songlist-core.js?v=song-tags-9"></script>
+  <script defer src="songlist-core.js?v=practice-request-10"></script>
   <script defer src="songlist-practice.js?v=20261024-history-time-1"></script>
-  <script defer src="app.js?v=song-tags-9"></script>
+  <script defer src="app.js?v=practice-request-10"></script>
 </head>
 <body>
   <header class="topbar">
@@ -87,6 +87,8 @@
       <div class="panel-heading">
         <div><p class="eyebrow panel-eyebrow">YOUR LIBRARY</p><div class="list-title-row"><h2 id="list-title">マイソングリスト</h2><button id="edit-display-name-button" class="button button-outline user-only hidden" type="button">編集</button></div></div>
         <div class="panel-actions">
+          <button id="request-open" class="button button-green hidden" type="button">曲をリクエスト</button>
+          <button id="practice-list-open" class="button button-outline user-only hidden" type="button">練習曲リスト</button>
           <a id="public-session-link" class="button button-outline hidden" href="session.html">セッション曲リスト</a>
           <button id="session-open-button" class="button button-outline user-only hidden" type="button">セッション曲リスト</button>
           <button id="history-open-button" class="button button-outline user-only hidden" type="button">歌唱履歴</button>
@@ -157,6 +159,26 @@
     </form>
   </dialog>
 
+  <dialog id="song-request-dialog" class="modal" aria-labelledby="song-request-heading">
+    <form id="song-request-form" class="dialog-content">
+      <div class="modal-heading"><h2 id="song-request-heading">曲をリクエスト</h2><button type="button" class="icon-button" data-close="song-request-dialog" aria-label="閉じる">×</button></div>
+      <label class="field"><span>アーティスト名</span><input id="request-artist" required maxlength="120"></label>
+      <label class="field"><span>曲名</span><input id="request-title" required maxlength="160"></label>
+      <label id="request-name-field" class="field"><span>お名前（任意・匿名可）</span><input id="request-name" maxlength="60"></label>
+      <label class="field"><span>メッセージ・備考（任意）</span><textarea id="request-note" maxlength="300" rows="3"></textarea></label>
+      <p id="request-message" role="status"></p>
+      <div class="modal-actions"><button id="request-submit" type="submit" class="button button-green">リクエストを送る</button></div>
+    </form>
+  </dialog>
+  <dialog id="practice-list-dialog" class="modal" aria-labelledby="practice-list-heading">
+    <div class="dialog-content">
+      <div class="modal-heading"><h2 id="practice-list-heading">練習曲リスト</h2><button type="button" class="icon-button" data-close="practice-list-dialog" aria-label="閉じる">×</button></div>
+      <div class="modal-actions"><button id="practice-add" class="button button-green" type="button">＋ 練習曲を追加</button><button id="practice-refresh" type="button" class="button button-outline">更新</button></div>
+      <label class="field"><span>表示</span><select id="practice-list-filter"><option value="pending">練習中</option><option value="completed">習得済み</option><option value="all">すべて</option></select></label>
+      <p id="practice-list-status" role="status"></p>
+      <div id="practice-list-items"></div>
+    </div>
+  </dialog>
   <dialog id="random-song-dialog" class="modal" aria-labelledby="random-song-heading">
     <div class="dialog-content">
       <div class="modal-heading"><h2 id="random-song-heading">ランダム選曲</h2><button class="icon-button" type="button" data-close="random-song-dialog" aria-label="閉じる">×</button></div>

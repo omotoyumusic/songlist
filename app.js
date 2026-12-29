@@ -301,6 +301,8 @@
     const list = filteredSongs();
     updateKanaIndex(list);
     $('#random-song-button').disabled = loadState !== 'ready' || !list.length;
+    $('#request-open').disabled = loadState !== 'ready';
+    $('#practice-list-open').disabled = loadState !== 'ready';
     const canEdit = personalView();
     const countScope = canEdit ? songs : songs.filter((song) => song.visible);
     const artistCount = new Set(countScope.map((song) => song.artist)).size;
@@ -377,6 +379,7 @@
     if (!user) document.querySelectorAll('dialog[open]').forEach((d) => d.close());
     $('#review-open-button').classList.toggle('hidden', !canShowApp);
     $('#public-session-link').classList.toggle('hidden', !sharedListMode);
+    $('#request-open').classList.toggle('hidden', !sharedListMode);
     if (sharedListMode) {
       const url = new URL('session.html', window.location.href);
       url.searchParams.set('list', new URLSearchParams(window.location.search).get('list'));
@@ -615,7 +618,7 @@
     delete $('#artist-reading').dataset.autoReading;
     delete $('#song-reading').dataset.autoReading;
     $('#artist-name').value = editing ? song.artist : defaults.artist || '';
-    $('#song-title').value = editing ? song.title : '';
+    $('#song-title').value = editing ? song.title : defaults.title || '';
     editorPractice = Practice.get(editing ? song : { id:'new', transpose:0, extra:{} });
     $('#preset-editor').open = false;
     renderPresetEditor();
@@ -1097,6 +1100,7 @@
     if (['title','recent','count'].includes(params.get('sort'))) $('#sort-mode').value = params.get('sort');
     $('#add-button').addEventListener('click', () => openSongDialog(null));
     setupUpgradeEvents();
+    setupSongRequests();
     setupPracticeEvents();
     setupKanaIndex();
     $('#empty-add').addEventListener('click', () => { if (personalView()) openSongDialog(null); });
@@ -1353,6 +1357,128 @@
       '<p>最後に歌った日：' + escapeHtml(formatDate(song.lastSung)) + (personal ? ' ／ 記録 ' + Practice.get(song).history.length + '回' : '') + '</p>' +
       tagMarkup(song) + (personal ? '<p class="card-notes">備考：' + escapeHtml(song.notes || '未入力') + '</p>' : '') +
       '<div class="card-search-actions">' + searchLinks(song) + '</div><div class="card-actions">' + (personal ? button('operation-menu','⚙️ 設定') + button('sung','今日歌った') + button('history','歌唱履歴') + button('edit','編集') + button('add-artist','同じ歌手の曲を追加') + button('toggle-visible',song.visible ? '閲覧用から非表示' : '閲覧用に表示') + button('delete','削除') : '') + '</div></div></details>';
+  }
+
+  let practiceRequests = [];
+  let requestBusy = false;
+  let practiceLoadId = 0;
+
+  function openRequestForm() {
+    if (loadState !== 'ready') return;
+    const owner = personalView();
+    $('#song-request-form').reset();
+    $('#request-message').textContent = '';
+    $('#song-request-heading').textContent = owner ? '練習曲を追加' : '曲をリクエスト';
+    $('#request-name-field').classList.toggle('hidden', owner);
+    $('#request-submit').textContent = owner ? '追加する' : 'リクエストを送る';
+    $('#request-submit').disabled = false;
+    $('#song-request-dialog').showModal();
+  }
+
+  async function submitSongRequest(event) {
+    event.preventDefault();
+    if (requestBusy || loadState !== 'ready') return;
+    const owner = personalView();
+    const args = {
+      p_share_id: owner ? null : new URLSearchParams(window.location.search).get('list'),
+      p_artist: $('#request-artist').value.trim(),
+      p_title: $('#request-title').value.trim(),
+      p_requester: owner ? '' : $('#request-name').value.trim(),
+      p_note: $('#request-note').value.trim()
+    };
+    const message = $('#request-message');
+    requestBusy = true;
+    $('#request-submit').disabled = true;
+    try {
+      let result;
+      if (owner) {
+        const { data, error } = await supabase.rpc('add_song_practice_request', args);
+        if (error) throw error;
+        result = data;
+      } else {
+        const headers = { apikey: config.supabaseAnonKey, 'Content-Type': 'application/json' };
+        if (config.supabaseAnonKey.startsWith('eyJ')) headers.Authorization = 'Bearer ' + config.supabaseAnonKey;
+        const response = await fetch(config.supabaseUrl.replace(/\/+$/u,'') + '/rest/v1/rpc/add_song_practice_request', {method:'POST', headers, body:JSON.stringify(args), credentials:'omit'});
+        if (!response.ok) throw new Error();
+        result = await response.json();
+      }
+      if (result === 'ok' || result === 'duplicate') {
+        message.textContent = result === 'duplicate' ? 'この曲はすでに練習曲リストに登録されています。' : owner ? '練習曲を追加しました。' : 'リクエストを送りました。ありがとうございます！';
+        if (owner) void loadPracticeRequests();
+      } else {
+        message.textContent = ({limited:'リクエストが集中しています。時間をおいてお試しください。', unavailable:'リクエストの受付が終了しています。', invalid:'アーティスト名と曲名を確認してください。'})[result] || '送信できませんでした。';
+        $('#request-submit').disabled = false;
+      }
+    } catch (_) {
+      message.textContent = '通信できませんでした。もう一度お試しください。';
+      $('#request-submit').disabled = false;
+    } finally { requestBusy = false; }
+  }
+
+  function renderPracticeRequests() {
+    const filter = $('#practice-list-filter').value;
+    const rows = practiceRequests.filter(row => filter === 'all' || row.completed === (filter === 'completed'));
+    $('#practice-list-status').textContent = '練習中 ' + practiceRequests.filter(row => !row.completed).length + '曲 ／ 習得済み ' + practiceRequests.filter(row => row.completed).length + '曲';
+    $('#practice-list-items').innerHTML = rows.map(row => {
+      const search = window.SonglistCore.searchDestinations(row).find(item => item.label === 'Chordwiki');
+      const button = (action, label) => '<button type="button" class="button button-outline" data-practice-action="' + action + '" data-practice-id="' + escapeHtml(row.id) + '">' + label + '</button>';
+      return '<article class="practice-request-card"><strong>' + escapeHtml(row.title) + '</strong><span>' + escapeHtml(row.artist) + '</span><small>' + escapeHtml(row.source === 'request' ? 'リクエスト：' + (row.requester || '匿名') : '自分で追加') + ' ・ ' + escapeHtml(formatDate(String(row.created_at).slice(0,10))) + '</small>' + (row.note ? '<p>' + escapeHtml(row.note) + '</p>' : '') + '<div class="practice-request-actions"><a class="button button-outline" target="_blank" rel="noopener noreferrer" href="' + escapeHtml(search.href) + '">コード譜を検索</a>' + button('register','曲を登録') + button('toggle',row.completed ? '練習中に戻す' : '習得済みにする') + button('remove','削除') + '</div></article>';
+    }).join('') || '<p class="subtle">該当する練習曲はありません。</p>';
+  }
+
+  async function loadPracticeRequests() {
+    if (!personalView() || !supabase) return;
+    const owner = user.id;
+    const generation = ++practiceLoadId;
+    $('#practice-list-status').textContent = '読み込み中…';
+    $('#practice-list-items').replaceChildren();
+    try {
+      const { data, error } = await supabase.rpc('get_my_practice_requests');
+      if (error) throw error;
+      if (user?.id !== owner || generation !== practiceLoadId || !personalView()) return;
+      practiceRequests = Array.isArray(data) ? data : [];
+      renderPracticeRequests();
+    } catch (_) {
+      if (generation === practiceLoadId) $('#practice-list-status').textContent = '読み込めませんでした。更新ボタンをお試しください。';
+    }
+  }
+
+  async function updatePracticeRequest(event) {
+    const button = event.target.closest('button[data-practice-action]');
+    if (!button || !personalView() || button.disabled || requestBusy) return;
+    const row = practiceRequests.find(item => item.id === button.dataset.practiceId);
+    if (!row) return;
+    const action = button.dataset.practiceAction;
+    if (action === 'register') {
+      const existing = songs.find(song => Core.identity(song.artist) === Core.identity(row.artist) && Core.identity(song.title) === Core.identity(row.title));
+      if (!canMutate()) return;
+      openSongDialog(existing || null, {artist:row.artist, title:row.title});
+      return;
+    }
+    if (action === 'remove' && !window.confirm('この練習曲を削除しますか？')) return;
+    requestBusy = true;
+    button.disabled = true;
+    try {
+      const {data,error} = await supabase.rpc('set_my_practice_request',{p_id:row.id,p_completed:!row.completed,p_remove:action === 'remove'});
+      if (error || !data) throw new Error();
+      await loadPracticeRequests();
+    } catch (_) { $('#practice-list-status').textContent = '変更できませんでした。もう一度お試しください。'; }
+    finally { requestBusy = false; button.disabled = false; }
+  }
+
+  function setupSongRequests() {
+    $('#request-open').addEventListener('click',openRequestForm);
+    $('#practice-add').addEventListener('click',openRequestForm);
+    $('#song-request-form').addEventListener('submit',submitSongRequest);
+    $('#practice-list-open').addEventListener('click',() => {
+      practiceRequests = [];
+      $('#practice-list-items').replaceChildren();
+      $('#practice-list-dialog').showModal();
+      void loadPracticeRequests();
+    });
+    $('#practice-refresh').addEventListener('click',loadPracticeRequests);
+    $('#practice-list-filter').addEventListener('change',renderPracticeRequests);
+    $('#practice-list-items').addEventListener('click',updatePracticeRequest);
   }
 
   function sessionUrl(id) {

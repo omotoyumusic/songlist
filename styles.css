@@ -565,3 +565,11 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   .song-card:has(.quick-song-actions) .card-key { max-width: 36vw; }
   .song-card:has(.quick-song-actions)[open] .card-key { max-width: 100%; }
 }
+
+.practice-request-card { display: grid; gap: 5px; border-bottom: 1px solid #dfe9e2; padding: 12px 0; overflow-wrap: anywhere; }
+.practice-request-card strong { font-size: 16px; color: #203f2c; }
+.practice-request-card small { color: #53715d; }
+.practice-request-card p { white-space: pre-wrap; }
+.practice-request-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.practice-request-actions .button { min-height: 40px; font-size: 12px; }
+#request-message { color: #286a44; }

@@ -219,7 +219,7 @@
   }
 
   function tagMarkup(song) {
-    const tags = personalView() ? songTags(song) : [];
+    const tags = songTags(song);
     return tags.length ? '<div class="song-tags">' + tags.map(tag => '<span class="song-tag">' + escapeHtml(tag) + '</span>').join('') + '</div>' : '';
   }
 
@@ -234,7 +234,7 @@
     const terms = normalizeReading($('#search-input').value).toLocaleLowerCase('ja').split(/\s+/u).filter(Boolean);
     const showHidden = personalView() && $('#show-hidden').checked;
     const artistFilter = $('#artist-filter').value;
-    const tagFilter = personalView() ? $('#tag-filter').value : '';
+    const tagFilter = $('#tag-filter').value;
     const list = songs.filter((song) => {
       if (artistFilter && song.artist !== artistFilter) return false;
       if (tagFilter && !songTags(song).includes(tagFilter)) return false;
@@ -245,7 +245,8 @@
       if (!song.visible && !showHidden) return false;
       if (!terms.length) return true;
       const searchable = [song.artist, song.artistKana, song.title, song.songKana, song.key, sungKey(song)];
-      if (personalView()) searchable.push(song.notes, ...songTags(song));
+      searchable.push(...songTags(song));
+      if (personalView()) searchable.push(song.notes);
       const fields = searchable.map((value) => normalizeReading(value).toLocaleLowerCase('ja'));
       return terms.every((term) => fields.some((value) => value.includes(term)));
     });
@@ -308,7 +309,7 @@
     const artistCount = new Set(countScope.map((song) => song.artist)).size;
     $('#artist-count').textContent = artistCount.toLocaleString('ja-JP');
     $('#song-count').textContent = countScope.length.toLocaleString('ja-JP');
-    const isFiltered = Boolean($('#search-input').value.trim() || $('#artist-filter').value || $('#practice-filter').value || (personalView() && $('#tag-filter').value));
+    const isFiltered = Boolean($('#search-input').value.trim() || $('#artist-filter').value || $('#practice-filter').value || $('#tag-filter').value);
     $('#search-clear').classList.toggle('hidden', !isFiltered);
     $('#result-count').textContent = isFiltered ? '検索結果 ' + list.length.toLocaleString('ja-JP') + ' 曲' : '全 ' + list.length.toLocaleString('ja-JP') + ' 曲';
     $('.sort-note').innerHTML = '<span class="sort-symbol">↕</span> ' + ({ artist: 'アーティスト五十音順', title: '曲名五十音順', recent: '最後に歌った日順', count: '歌唱回数が多い順' }[$('#sort-mode').value] || 'アーティスト五十音順');
@@ -1294,7 +1295,7 @@
   function updateTagOptions() {
     const select = $('#tag-filter');
     const selected = select.value;
-    const tags = personalView() ? [...new Set(songs.flatMap(songTags))].sort(collator.compare) : [];
+    const tags = [...new Set(songs.filter(song => personalView() || song.visible).flatMap(songTags))].sort(collator.compare);
     const markup = '<option value="">全タグ</option>' + tags.map(tag => '<option value="' + escapeHtml(tag) + '">' + escapeHtml(tag) + '</option>').join('');
     if (select.innerHTML !== markup) {
       select.innerHTML = markup;
@@ -1352,10 +1353,10 @@
     const personal = personalView();
     const button = (action, label, delta = '') => '<button type="button" class="button button-outline" data-action="' + action + '" data-id="' + escapeHtml(song.id) + '"' + (delta ? ' data-delta="' + delta + '"' : '') + '>' + label + '</button>';
     const fullKey = '<span class="key-chip">(' + signed(song.transpose) + ')</span> <span>' + escapeHtml(song.key || '未設定') + '</span> → <span class="key-chip">' + escapeHtml(key || '—') + '</span> / <span class="parallel-chip">' + escapeHtml(relative || '—') + '</span>';
-    return '<details class="song-card' + (!song.visible ? ' is-hidden-song' : '') + '" data-song-id="' + escapeHtml(song.id) + '" data-kana-group="' + kanaGroup(song) + '"><summary><button class="card-title song-title-search" type="button" data-action="search-menu" data-id="' + escapeHtml(song.id) + '" aria-haspopup="dialog" aria-controls="search-dialog" aria-label="' + escapeHtml(song.artist + ' ' + song.title + 'の検索先を選ぶ') + '">' + escapeHtml(song.title) + '</button><span class="card-artist">' + escapeHtml(song.artist) + (!song.visible ? '・非表示' : '') + '</span><span class="card-key">' + fullKey + '</span>' + (!personal && Number.isInteger(song.singingCount) ? '<span class="card-singing-count">歌唱履歴' + song.singingCount + '回</span>' : '') + (personal ? quickSongActions(song) : '') + '<span class="card-chevron" aria-hidden="true">⌄</span></summary><div class="card-details">' +
+    return '<details class="song-card' + (!song.visible ? ' is-hidden-song' : '') + '" data-song-id="' + escapeHtml(song.id) + '" data-kana-group="' + kanaGroup(song) + '"><summary><button class="card-title song-title-search" type="button" data-action="search-menu" data-id="' + escapeHtml(song.id) + '" aria-haspopup="dialog" aria-controls="search-dialog" aria-label="' + escapeHtml(song.artist + ' ' + song.title + 'の検索先を選ぶ') + '">' + escapeHtml(song.title) + '</button><span class="card-artist">' + escapeHtml(song.artist) + (!song.visible ? '・非表示' : '') + '</span><span class="card-key">' + fullKey + '</span>' + (!personal && Number.isInteger(song.singingCount) ? '<span class="card-singing-count">歌唱履歴' + song.singingCount + '回</span>' : '') + (personal ? quickSongActions(song) : '') + tagMarkup(song) + '<span class="card-chevron" aria-hidden="true">⌄</span></summary><div class="card-details">' +
       (personal ? presetSwitcher(song) + '<p class="card-reading">読み：' + escapeHtml(song.artistKana + ' / ' + song.songKana) + '</p><div class="card-transpose">' + button('transpose','− 半音下げる','-1') + button('transpose','＋ 半音上げる','1') + '</div>' : '') +
       '<p>最後に歌った日：' + escapeHtml(formatDate(song.lastSung)) + (personal ? ' ／ 記録 ' + Practice.get(song).history.length + '回' : '') + '</p>' +
-      tagMarkup(song) + (personal ? '<p class="card-notes">備考：' + escapeHtml(song.notes || '未入力') + '</p>' : '') +
+      (personal ? '<p class="card-notes">備考：' + escapeHtml(song.notes || '未入力') + '</p>' : '') +
       '<div class="card-search-actions">' + searchLinks(song) + '</div><div class="card-actions">' + (personal ? button('operation-menu','⚙️ 設定') + button('sung','今日歌った') + button('history','歌唱履歴') + button('edit','編集') + button('add-artist','同じ歌手の曲を追加') + button('toggle-visible',song.visible ? '閲覧用から非表示' : '閲覧用に表示') + button('delete','削除') : '') + '</div></div></details>';
   }
 

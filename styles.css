@@ -573,3 +573,8 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .practice-request-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .practice-request-actions .button { min-height: 40px; font-size: 12px; }
 #request-message { color: #286a44; }
+
+@media (max-width: 700px) {
+  .song-card summary .song-tags { grid-column: 1 / -1; grid-row: 3; }
+  .song-card[open] summary .song-tags { grid-row: 5; }
+}

@@ -224,11 +224,99 @@
     return tags.length ? '<div class="song-tags">' + tags.map(tag => '<span class="song-tag">' + escapeHtml(tag) + '</span>').join('') + '</div>' : '';
   }
 
+  function chordWikiUrl(value) {
+    if (typeof value !== 'string' || !/^https?:\/\//i.test(value.trim()) || /[\x00-\x1f\\]/.test(value)) return '';
+    try {
+      const url = new URL(value.trim());
+      if (!/^(?:(?:ja|en|www)\.)?chordwiki\.org$/.test(url.hostname) || url.port || url.username || url.password) return '';
+      const songPage = /^\/wiki\/[^/]/.test(url.pathname) || (url.pathname === '/wiki.cgi' && url.search.length > 1);
+      if (!songPage) return '';
+      url.protocol = 'https:';
+      return url.href.length <= 4096 ? url.href : '';
+    } catch (_) { return ''; }
+  }
+
+  function wikiLink(song) {
+    const url = chordWikiUrl(song.extra?.chordWikiUrl);
+    const title = url ? 'ChordWikiを新しいタブで開いてURLをコピー' : 'ChordWikiのリンク未設定';
+    const label = ' title="' + title + '" aria-label="Wiki・' + escapeHtml(song.title) + 'の' + title + '"';
+    if (!url) return '<button class="search-menu-button wiki-link" type="button" disabled' + label + '>Wiki</button>';
+    return '<a class="search-menu-button wiki-link" data-wiki-link href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer"' + label + '>Wiki</a>';
+  }
+
+  async function copyWikiLink(event) {
+    if (event.defaultPrevented || (event.type === 'auxclick' && event.button !== 1)) return;
+    const link = event.target.closest('a[data-wiki-link]');
+    if (!link) return;
+    const url = chordWikiUrl(link.href);
+    if (!url) { event.preventDefault(); return; }
+    // Start copying during the original tap. Leave native new-tab navigation intact.
+    try {
+      await navigator.clipboard.writeText(url);
+      announce('ChordWikiのURLをコピーしました。');
+    } catch (_) {
+      const field = $('#wiki-copy-url');
+      field.value = url;
+      const dialog = $('#wiki-copy-dialog');
+      if (!dialog.open) dialog.showModal();
+      field.focus({ preventScroll:true });
+      field.select();
+    }
+  }
+
+  function refreshWikiPreview() {
+    const link = $('#wiki-preview');
+    const url = chordWikiUrl($('#wiki-url').value);
+    if (url) link.href = url;
+    else link.removeAttribute('href');
+    link.classList.toggle('hidden', !url);
+    $('#wiki-error').classList.add('hidden');
+  }
+
+  function openWikiSettings(song) {
+    const form = $('#wiki-form');
+    form.dataset.id = song.id;
+    form.dataset.account = user.id;
+    $('#wiki-song-name').textContent = song.artist + ' / ' + song.title;
+    $('#wiki-url').value = chordWikiUrl(song.extra?.chordWikiUrl);
+    $('#wiki-remove').classList.toggle('hidden', !song.extra?.chordWikiUrl);
+    refreshWikiPreview();
+    $('#wiki-dialog').showModal();
+    $('#wiki-url').focus({ preventScroll:true });
+  }
+
+  async function saveWikiLink(event) {
+    event.preventDefault();
+    const form = $('#wiki-form');
+    if (!canMutate() || form.dataset.account !== user.id) return;
+    const song = songs.find(item => item.id === form.dataset.id);
+    if (!song) return showError($('#wiki-error'), '曲が見つかりません。画面を閉じて一覧を確認してください。');
+    const remove = event.submitter === $('#wiki-remove');
+    const url = remove ? '' : chordWikiUrl($('#wiki-url').value);
+    if (!remove && !url) {
+      showError($('#wiki-error'), 'ChordWikiの曲ページのURLを入力してください。');
+      $('#wiki-url').focus({ preventScroll:true });
+      return;
+    }
+    const extra = { ...song.extra };
+    if (url) extra.chordWikiUrl = url;
+    else delete extra.chordWikiUrl;
+    if (Core.equal(extra, song.extra)) return $('#wiki-dialog').close();
+    if (!commitSongs(songs.map(item => item === song ? { ...song, extra } : item))) {
+      return showError($('#wiki-error'), '保存できませんでした。端末の空き容量と保存設定を確認してください。');
+    }
+    $('#wiki-dialog').close();
+    if (await persistSongs()) announce(url ? 'ChordWikiのリンクを保存しました。' : 'ChordWikiのリンクを解除しました。');
+  }
+
   function quickSongActions(song) {
     const id = escapeHtml(song.id);
     const name = escapeHtml(song.title);
     const recorded = song.lastSung === localDate();
-    return '<span class="quick-song-actions"><button type="button" class="operation-menu-button quick-sung' + (recorded ? ' recorded-today' : '') + '" data-action="quick-sung" data-id="' + id + '" title="今日歌った" aria-label="' + name + 'を今日歌ったとして記録">☑️</button><button type="button" class="operation-menu-button" data-action="operation-menu" data-id="' + id + '" aria-haspopup="dialog" aria-controls="operation-dialog" title="曲の設定" aria-label="' + name + 'の設定">⚙️</button></span>';
+    const linked = Boolean(chordWikiUrl(song.extra?.chordWikiUrl));
+    const wikiTitle = linked ? 'ChordWikiのリンクを変更（設定済み）' : 'ChordWikiのリンクを設定';
+    const settings = '<button type="button" class="operation-menu-button wiki-settings' + (linked ? ' linked' : '') + '" data-action="wiki-settings" data-id="' + id + '" aria-haspopup="dialog" aria-controls="wiki-dialog" title="' + wikiTitle + '" aria-label="' + name + 'の' + wikiTitle + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.8 1.8M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.8-1.8"/></svg></button>';
+    return '<span class="quick-song-actions">' + settings + '<button type="button" class="operation-menu-button quick-sung' + (recorded ? ' recorded-today' : '') + '" data-action="quick-sung" data-id="' + id + '" title="今日歌った" aria-label="' + name + 'を今日歌ったとして記録">☑️</button><button type="button" class="operation-menu-button" data-action="operation-menu" data-id="' + id + '" aria-haspopup="dialog" aria-controls="operation-dialog" title="曲の設定" aria-label="' + name + 'の設定">⚙️</button></span>';
   }
 
   function searchRowNumber(value) {
@@ -287,7 +375,7 @@
       '<td class="song-number">' + (index + 1) + '</td><td><div class="artist-cell"><div class="artist-main"><div class="artist-info"><div class="cell-scroll"><span class="artist-name" title="' + escapeHtml(song.artist) + '">' + escapeHtml(song.artist) + hiddenMark + '</span></div>' + artistReading + '</div>' + artistAddButton + '</div></div></td>' +
       '<td><div class="song-cell"><div class="cell-scroll"><button class="song-name song-title-search" type="button" data-action="search-menu" data-id="' + escapeHtml(song.id) + '" aria-haspopup="dialog" aria-controls="search-dialog" aria-label="' + escapeHtml(song.artist + ' ' + song.title + 'の検索先を選ぶ') + '">' + escapeHtml(song.title) + '</button></div>' + songReading + tagMarkup(song) + '</div></td>' +
       '<td class="key-column-cell"><div class="key-stack"><div class="key-cell">' + quickKey + '</div>' + (personalView() ? presetSwitcher(song) : '') + '</div></td>' +
-      searchCell +
+      (personalView() ? '' : '<td class="search-cell wiki-cell">' + wikiLink(song) + '</td>') + searchCell +
       '<td class="last-cell"><div class="cell-scroll date-scroll"><span class="date-cell ' + (song.lastSung ? 'date-recorded' : 'date-empty') + '">' + escapeHtml(formatDate(song.lastSung)) + '</span>' + (personalView() ? '<button class="history-link" type="button" data-action="history" data-id="' + escapeHtml(song.id) + '">履歴 ' + Practice.get(song).history.length + '回</button>' : (Number.isInteger(song.singingCount) ? '<span class="public-singing-count">歌唱履歴' + song.singingCount + '回</span>' : '')) + '</div></td>' +
       notesCell + actionCell + '</tr>';
   }
@@ -371,6 +459,8 @@
       updateDataUi();
       return;
     }
+    const wikiCol = canEdit ? '' : '<col class="wiki">';
+    const wikiHead = canEdit ? '' : '<th class="search-heading wiki-heading" scope="col" title="ChordWikiを開いてURLをコピー"><span class="fit-heading">Wiki</span></th>';
     const actionHead = canEdit ? '<th class="actions-heading" scope="col"><span class="fit-heading">操作</span></th>' : '';
     const actionCol = canEdit ? '<col class="actions">' : '';
     const notesHead = canEdit ? '<th scope="col">備考</th>' : '';
@@ -391,7 +481,7 @@
       $('#mobile-song-list').querySelectorAll('.song-card').forEach((card) => { card.open = openMobileSongs.has(card.dataset.songId); });
     } else {
       if ($('#mobile-song-list').hasChildNodes()) $('#mobile-song-list').replaceChildren();
-      $('#song-list').innerHTML = '<table class="song-table' + listType + '" style="--number-column-width:' + numberWidth + 'px"><colgroup><col class="number"><col class="artist"><col class="title"><col class="key"><col class="search"><col class="last">' + notesCol + actionCol + '</colgroup><thead><tr><th class="song-number" scope="col">No.</th><th scope="col">アーティスト</th><th scope="col">曲名</th><th class="key-heading" scope="col"><span class="fit-heading">（移調）原曲 → 歌うキー / 平行調</span></th><th class="search-heading" scope="col" title="Chordwiki・YouTube・カラオケ・コード譜・歌詞・JASRAC"><span class="fit-heading">検索</span></th><th class="last-heading" scope="col"><span class="fit-heading">最後に歌った日</span></th>' + notesHead + actionHead + '</tr></thead><tbody>' + shown.map((song, index) => songRow(song, firstIndex + index)).join('') + '</tbody></table>';
+      $('#song-list').innerHTML = '<table class="song-table' + listType + '" style="--number-column-width:' + numberWidth + 'px"><colgroup><col class="number"><col class="artist"><col class="title"><col class="key">' + wikiCol + '<col class="search"><col class="last">' + notesCol + actionCol + '</colgroup><thead><tr><th class="song-number" scope="col">No.</th><th scope="col">アーティスト</th><th scope="col">曲名</th><th class="key-heading" scope="col"><span class="fit-heading">（移調）原曲 → 歌うキー / 平行調</span></th>' + wikiHead + '<th class="search-heading" scope="col" title="Chordwiki・YouTube・カラオケ・コード譜・歌詞・JASRAC"><span class="fit-heading">検索</span></th><th class="last-heading" scope="col"><span class="fit-heading">最後に歌った日</span></th>' + notesHead + actionHead + '</tr></thead><tbody>' + shown.map((song, index) => songRow(song, firstIndex + index)).join('') + '</tbody></table>';
       fitTableColumns();
     }
     if (pageLimit < list.length && loadState === 'ready') {
@@ -755,6 +845,7 @@
       return;
     }
     if (!canMutate()) return;
+    if (action === 'wiki-settings') return openWikiSettings(song);
     if (action === 'add-artist') return openSongDialog(null, { artist: song.artist, artistKana: song.artistKana });
     if (action === 'edit') return openSongDialog(song);
     if (action === 'key-settings') { openSongDialog(song); $('#preset-editor').open = true; $('#preset-choice').focus({preventScroll:true}); return; }
@@ -997,6 +1088,10 @@
         try {
           extra = JSON.parse(rawExtra);
           if (!extra || typeof extra !== 'object' || Array.isArray(extra)) throw new Error('Invalid additional data');
+          if (Object.hasOwn(extra, 'chordWikiUrl')) {
+            extra.chordWikiUrl = chordWikiUrl(extra.chordWikiUrl);
+            if (!extra.chordWikiUrl) throw new Error('Invalid ChordWiki URL');
+          }
           if (Object.hasOwn(extra, 'practice')) {
             const practice = extra.practice;
             if (!practice || typeof practice !== 'object' || Array.isArray(practice)) throw new Error('Invalid practice data');
@@ -1162,6 +1257,10 @@
     $('#empty-clear').addEventListener('click', clearSearch);
     $('#search-input').addEventListener('keydown', (event) => { if (event.key === 'Escape') clearSearch(); });
     $('#song-form').addEventListener('submit', saveSong);
+    $('#wiki-form').addEventListener('submit', saveWikiLink);
+    $('#wiki-url').addEventListener('input', refreshWikiPreview);
+    document.addEventListener('click', copyWikiLink);
+    document.addEventListener('auxclick', copyWikiLink);
     $('#song-list').addEventListener('click', handleListAction);
     $('#transpose-down').addEventListener('click', () => { $('#transpose-value').value = Number($('#transpose-value').value || 0) - 1; updateTransposeOutput(); });
     $('#transpose-up').addEventListener('click', () => { $('#transpose-value').value = Number($('#transpose-value').value || 0) + 1; updateTransposeOutput(); });
@@ -1416,7 +1515,9 @@
     const personal = personalView();
     const button = (action, label, delta = '') => '<button type="button" class="button button-outline" data-action="' + action + '" data-id="' + escapeHtml(song.id) + '"' + (delta ? ' data-delta="' + delta + '"' : '') + '>' + label + '</button>';
     const fullKey = '<span class="key-chip">(' + signed(song.transpose) + ')</span> <span>' + escapeHtml(song.key || '未設定') + '</span> → <span class="key-chip">' + escapeHtml(key || '—') + '</span> / <span class="parallel-chip">' + escapeHtml(relative || '—') + '</span>';
-    return '<details class="song-card' + (!song.visible ? ' is-hidden-song' : '') + '" data-song-id="' + escapeHtml(song.id) + '" data-kana-group="' + kanaGroup(song) + '"><summary><span class="card-number">' + (index + 1) + '</span><button class="card-title song-title-search" type="button" data-action="search-menu" data-id="' + escapeHtml(song.id) + '" aria-haspopup="dialog" aria-controls="search-dialog" aria-label="' + escapeHtml(song.artist + ' ' + song.title + 'の検索先を選ぶ') + '">' + escapeHtml(song.title) + '</button><span class="card-artist">' + escapeHtml(song.artist) + (!song.visible ? '・非表示' : '') + '</span><span class="card-key">' + fullKey + '</span>' + (!personal && Number.isInteger(song.singingCount) ? '<span class="card-singing-count">歌唱履歴' + song.singingCount + '回</span>' : '') + (personal ? quickSongActions(song) : '') + tagMarkup(song) + '<span class="card-chevron" aria-hidden="true">⌄</span></summary><div class="card-details">' +
+    const actions = personal ? quickSongActions(song)
+      : '<span class="card-wiki-actions">' + wikiLink(song) + '<button type="button" class="search-menu-button" data-action="search-menu" data-id="' + escapeHtml(song.id) + '" aria-label="' + escapeHtml(song.title) + 'を検索" aria-haspopup="dialog" aria-controls="search-dialog">検索</button></span>';
+    return '<details class="song-card' + (!song.visible ? ' is-hidden-song' : '') + '" data-song-id="' + escapeHtml(song.id) + '" data-kana-group="' + kanaGroup(song) + '"><summary><span class="card-number">' + (index + 1) + '</span><button class="card-title song-title-search" type="button" data-action="search-menu" data-id="' + escapeHtml(song.id) + '" aria-haspopup="dialog" aria-controls="search-dialog" aria-label="' + escapeHtml(song.artist + ' ' + song.title + 'の検索先を選ぶ') + '">' + escapeHtml(song.title) + '</button><span class="card-artist">' + escapeHtml(song.artist) + (!song.visible ? '・非表示' : '') + '</span><span class="card-key">' + fullKey + '</span>' + (!personal && Number.isInteger(song.singingCount) ? '<span class="card-singing-count">歌唱履歴' + song.singingCount + '回</span>' : '') + actions + tagMarkup(song) + '<span class="card-chevron" aria-hidden="true">⌄</span></summary><div class="card-details">' +
       (personal ? presetSwitcher(song) + '<p class="card-reading">読み：' + escapeHtml(song.artistKana + ' / ' + song.songKana) + '</p><div class="card-transpose">' + button('transpose','− 半音下げる','-1') + button('transpose','＋ 半音上げる','1') + '</div>' : '') +
       '<p>最後に歌った日：' + escapeHtml(formatDate(song.lastSung)) + (personal ? ' ／ 記録 ' + Practice.get(song).history.length + '回' : '') + '</p>' +
       (personal ? '<p class="card-notes">備考：' + escapeHtml(song.notes || '未入力') + '</p>' : '') +
@@ -1727,7 +1828,7 @@
 
   function updateShareDialog() {
     $('#share-state').textContent = shareRecord?.enabled ? '共有中' : '共有停止中';
-    $('#share-description').textContent = '「表示する」が有効な ' + songs.filter((s) => s.visible).length + ' 曲・表示名・歌唱回数・月ごとの歌唱回数を共有します。最後に歌った日以外の歌唱日・備考・非表示曲は共有しません。リンクを知る人はログインせずに閲覧・検索できます。';
+    $('#share-description').textContent = '「表示する」が有効な ' + songs.filter((s) => s.visible).length + ' 曲とそのタグ・ChordWikiリンク、表示名、歌唱回数、月ごとの歌唱回数を共有します。最後に歌った日以外の歌唱日・備考・非表示曲は共有しません。リンクを知る人はログインせずに閲覧・検索できます。';
     $('#share-enable').textContent = shareRecord?.enabled ? '表示名を保存してURLをコピー' : '共有を開始してURLをコピー';
     $('#share-stop').disabled = !shareRecord?.enabled;
     $('#share-rotate').disabled = !shareRecord;
@@ -2025,7 +2126,7 @@
     }))) + 2;
     const widths = [
       ['key', measure('.key-cell, .key-heading .fit-heading')],
-      ['search', measure('.search-menu-button, .search-heading .fit-heading')],
+      ['search', measure('.search-actions .search-menu-button, .search-heading .fit-heading')],
       ['last', measure('.date-scroll, .last-heading .fit-heading')]
     ];
     if (table.classList.contains('owner-list')) widths.push(['actions', measure('.quick-song-actions, .actions-heading .fit-heading')]);

@@ -411,9 +411,10 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .operation-items .row-action { display: flex; justify-content: flex-start; width: 100%; height: auto; min-height: 48px; padding: 10px 14px; border-color: #d8e6dc; color: #396149; background: #f8fcf9; font-size: 13px; line-height: 1.6; text-align: left; }
 .operation-items [data-action="delete"] { color: #a34136; border-color: #eccac5; background: #fff8f6; }
 @media (min-width: 701px) {
-  .song-table { --key-column-width: 230px; --search-column-width: 48px; --last-column-width: 82px; --actions-column-width: 44px; --fixed-columns-width: calc(var(--number-column-width, 36px) + var(--key-column-width) + var(--search-column-width) + var(--last-column-width)); }
+  .song-table { --key-column-width: 230px; --search-column-width: 48px; --last-column-width: 82px; --actions-column-width: 116px; --fixed-columns-width: calc(var(--number-column-width, 36px) + var(--key-column-width) + 2 * var(--search-column-width) + var(--last-column-width)); }
   .song-table.owner-list { --key-column-width: 320px; --fixed-columns-width: calc(var(--number-column-width, 36px) + var(--key-column-width) + var(--search-column-width) + var(--last-column-width) + var(--actions-column-width)); }
   .song-table:is(.owner-list, .authenticated-list, .public-list) col.key { width: var(--key-column-width); }
+  .song-table.public-list col.wiki,
   .song-table:is(.owner-list, .authenticated-list, .public-list) col.search { width: var(--search-column-width); }
   .song-table:is(.owner-list, .authenticated-list, .public-list) col.last { width: var(--last-column-width); }
   .song-table.owner-list col.actions { width: var(--actions-column-width); }
@@ -426,6 +427,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   .song-table .key-cell { width: max-content; max-width: none; gap: 4px; overflow: visible; }
   .song-table .key-chip, .song-table .parallel-chip { padding-inline: 5px; }
   .song-table .search-actions { width: max-content; max-width: none; margin-inline: auto; overflow: visible; }
+  .song-table .wiki-link { width: calc(var(--search-column-width) - 12px); min-width: 30px; }
   .song-table .date-scroll { width: max-content; max-width: none; overflow: visible; }
 }
 
@@ -554,14 +556,26 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 #session-order .session-title-search { padding: 0; min-height: 32px; font-size: 14px; text-align: left; }
 
 .quick-song-actions { display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; }
+.wiki-settings svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.wiki-settings.linked, a.wiki-link { background: #e7f5ea; border-color: #abd2b5; color: #17663a; }
+.wiki-settings.linked:hover, a.wiki-link:hover { background: #d4ebda; }
+.wiki-link { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; font-weight: 600; vertical-align: middle; }
+.wiki-link:disabled { background: #f4f6f5; color: #66756b; border-color: #e3e9e5; }
+.wiki-modal { width: min(470px, calc(100vw - 24px)); }
+.wiki-modal .modal-heading { margin-bottom: 12px; }
+.wiki-modal .modal-heading h2 { font-size: 18px; }
+.wiki-modal .field input { font-size: 16px; min-height: 44px; }
+.wiki-modal .modal-actions { flex-wrap: wrap; }
+.wiki-modal .modal-actions .button { min-height: 44px; }
+#wiki-song-name { overflow-wrap: anywhere; color: var(--green-900); font-weight: 600; }
+#wiki-remove { color: #a34136; margin-right: auto; order: -1; }
+#wiki-preview { color: var(--green-800); font-size: 13px; text-underline-offset: 3px; }
 .quick-sung.recorded-today { background: #d9efe0; border-color: #7db68d; }
 .song-tags { display: flex; flex-wrap: wrap; gap: 3px; min-width: 0; }
 .song-tag { color: #315e40; background: #e8f3ea; padding: 1px 6px; border-radius: 5px; font-size: 11px; overflow-wrap: anywhere; }
 @media (max-width: 700px) {
-  .song-card:has(.quick-song-actions) summary { grid-template-columns: minmax(0, 1fr) auto 66px 18px; grid-template-areas: "title key actions arrow" "artist key actions arrow"; column-gap: 3px; }
   .song-card summary .quick-song-actions { grid-area: actions; gap: 2px; }
   .song-card summary .operation-menu-button { width: 32px; height: 44px; }
-  .song-card:has(.quick-song-actions)[open] summary { grid-template-columns: minmax(0, 1fr) 66px 18px; grid-template-areas: "title actions arrow" "artist actions arrow" "key key key"; }
   .song-card:has(.quick-song-actions) .card-key { max-width: 36vw; }
   .song-card:has(.quick-song-actions)[open] .card-key { max-width: 100%; }
 }
@@ -574,20 +588,41 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .practice-request-actions .button { min-height: 40px; font-size: 12px; }
 #request-message { color: #286a44; }
 
-@media (max-width: 700px) {
-  .song-card summary .song-tags { grid-column: 1 / -1; grid-row: 3; }
-  .song-card[open] summary .song-tags { grid-row: 5; }
-}
-
 .song-table col.number { width: var(--number-column-width, 36px); }
 .song-table .song-number { text-align: center; color: #718579; font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; padding-inline: 2px; }
 .card-number { grid-area: number; align-self: center; text-align: center; color: #718579; font-size: 10px; font-variant-numeric: tabular-nums; }
 @media (max-width: 700px) {
-  .song-card summary { grid-template-columns: var(--card-number-width, 24px) minmax(0, 1fr) auto 32px; grid-template-areas: "number title key arrow" "number artist key arrow"; }
-  .song-card:has(.quick-song-actions) summary { grid-template-columns: var(--card-number-width, 24px) minmax(0, 1fr) auto 66px 18px; grid-template-areas: "number title key actions arrow" "number artist key actions arrow"; }
-  .song-card[open] summary { grid-template-columns: var(--card-number-width, 24px) minmax(0, 1fr) 32px; grid-template-areas: "number title arrow" "number artist arrow" ". key arrow"; }
-  .song-card:has(.quick-song-actions)[open] summary { grid-template-columns: var(--card-number-width, 24px) minmax(0, 1fr) 66px 18px; grid-template-areas: "number title actions arrow" "number artist actions arrow" ". key key key"; }
+  .card-wiki-actions { grid-area: actions; display: grid; grid-template-columns: repeat(2, 42px); gap: 3px; }
+  .card-wiki-actions .search-menu-button { min-height: 44px; font-size: 12px; padding-inline: 1px; }
+  .song-card summary {
+    grid-template-columns: var(--card-number-width, 24px) minmax(0, 1fr) auto auto 18px;
+    grid-template-areas: "number title key actions arrow" "number artist key actions arrow";
+    column-gap: 3px;
+  }
+  .song-card[open] summary {
+    grid-template-columns: var(--card-number-width, 24px) minmax(0, 1fr) auto 18px;
+    grid-template-areas: "number title actions arrow" "number artist actions arrow" ". key key arrow";
+  }
   .card-singing-count { grid-column: 3; }
-  .song-card[open] .card-singing-count { grid-column: 2; }
-  .song-card summary .song-tags { grid-column: 2 / -1; }
+  .song-card[open] .card-singing-count { grid-column: 2 / -1; }
+  .song-card summary .song-tags { grid-column: 2 / -1; grid-row: 3; }
+  .song-card[open] summary .song-tags { grid-row: 5; }
+}
+@media (max-width: 460px) {
+  .song-card:not([open]) summary {
+    grid-template-columns: var(--card-number-width, 24px) minmax(0, 1fr) auto 18px;
+    grid-template-areas: "number title actions arrow" "number artist actions arrow" ". key actions arrow";
+  }
+  .song-card:not([open]) .card-title.song-title-search { min-height: 22px; }
+  .song-card:not([open]) .card-key, .song-card:has(.quick-song-actions):not([open]) .card-key { max-width: 100%; grid-row: 3; }
+  .song-card:not([open]) .card-singing-count { grid-row: 2; grid-column: 2; justify-self: end; align-self: center; }
+  .song-card:has(.card-singing-count):not([open]) .card-artist { padding-right: 68px; }
+  .song-card:not([open]) summary .song-tags { grid-row: 4; }
+  #wiki-remove { flex-basis: 100%; order: 1; }
+}
+@media (max-width: 359px) {
+  .song-card:not([open]) summary { grid-template-areas: "number title actions arrow" "number artist actions arrow" ". key key arrow"; }
+  .song-card:not([open]) .card-singing-count { grid-row: 3; grid-column: 3; }
+  .song-card:has(.card-singing-count):not([open]) .card-key { max-width: calc(100% - 68px); }
+  .song-card:has(.card-singing-count):not([open]) .card-artist { padding-right: 0; }
 }

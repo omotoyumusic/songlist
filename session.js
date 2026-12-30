@@ -26,8 +26,12 @@
   const searchDialog = document.querySelector('#session-search-dialog');
   const destinations = document.querySelector('#session-search-destinations');
   document.querySelector('#session-search-close').addEventListener('click', () => searchDialog.close());
+  let backdropPointer = false;
+  searchDialog.addEventListener('pointerdown', event => { backdropPointer = event.target === searchDialog; });
+  searchDialog.addEventListener('pointercancel', () => { backdropPointer = false; });
   searchDialog.addEventListener('click', event => {
-    if (event.target === searchDialog || event.target.closest('a[href]')) searchDialog.close();
+    if ((backdropPointer && event.target === searchDialog) || event.target.closest('a[href]')) searchDialog.close();
+    backdropPointer = false;
   });
   searchDialog.addEventListener('auxclick', event => {
     if (event.button === 1 && event.target.closest('a[href]')) searchDialog.close();

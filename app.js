@@ -45,6 +45,7 @@
   const mobileLayout = window.matchMedia('(max-width: 700px)');
   const openMobileSongs = new Set();
   let renderedListScope = '';
+  let renderedListFilter = '';
   let sharedListMode = false;
   let sharedListRecord = null;
   let authMode = 'signup';
@@ -291,13 +292,48 @@
       notesCell + actionCell + '</tr>';
   }
 
+  function captureListPosition() {
+    const table = $('#song-list');
+    const mobile = mobileLayout.matches;
+    const rows = mobile ? $('#mobile-song-list').children : table.querySelectorAll('tbody tr');
+    const boundary = mobile ? (window.visualViewport?.offsetTop || 0) : table.getBoundingClientRect().top + (table.querySelector('thead')?.offsetHeight || 0);
+    const anchor = [...rows].find(row => {
+      const rect = row.getBoundingClientRect();
+      return rect.bottom > boundary && rect.top < (mobile ? window.innerHeight : table.getBoundingClientRect().bottom);
+    });
+    return {
+      id: anchor?.dataset.songId,
+      top: anchor?.getBoundingClientRect().top,
+      fallback: mobile ? window.scrollY : table.scrollTop,
+      count: rows.length,
+      mobile
+    };
+  }
+
+  function restoreListPosition(position) {
+    if (!position) return;
+    const table = $('#song-list');
+    const rows = position.mobile ? $('#mobile-song-list').children : table.querySelectorAll('tbody tr');
+    const anchor = [...rows].find(row => row.dataset.songId === position.id);
+    if (anchor && Number.isFinite(position.top)) {
+      const difference = anchor.getBoundingClientRect().top - position.top;
+      if (position.mobile) window.scrollTo({top: Math.max(0, window.scrollY + difference), behavior:'instant'});
+      else table.scrollTop += difference;
+    } else if (position.mobile) {
+      window.scrollTo({top: position.fallback, behavior:'instant'});
+    } else table.scrollTop = position.fallback;
+  }
+
   function render() {
+    const scope = sharedListMode ? 'share:' + new URLSearchParams(window.location.search).get('list') : 'user:' + (user?.id || '');
+    const filter = JSON.stringify([$('#search-input').value, $('#artist-filter').value, $('#practice-filter').value, $('#tag-filter').value, $('#sort-mode').value, $('#show-hidden').checked, mobileLayout.matches]);
+    const position = renderedListScope === scope && renderedListFilter === filter ? captureListPosition() : null;
+    renderedListFilter = filter;
     updateSessionQueue();
     const generation = ++listRenderGeneration;
     incrementalList = null;
     updateArtistOptions();
     updateTagOptions();
-    const scope = sharedListMode ? 'share:' + new URLSearchParams(window.location.search).get('list') : 'user:' + (user?.id || '');
     if (renderedListScope !== scope) openMobileSongs.clear();
     else document.querySelectorAll('.song-card').forEach((card) => {
       if (card.open) openMobileSongs.add(card.dataset.songId);
@@ -344,7 +380,8 @@
     const firstIndex = rowNumber === null ? 0 : rowNumber - 1;
     const numberDigits = String(firstIndex + list.length).length;
     const numberWidth = Math.max(30, numberDigits * 8 + 12);
-    pageLimit = Math.min(100, list.length);
+    const anchorIndex = position?.id ? list.findIndex(song => song.id === position.id) : -1;
+    pageLimit = Math.min(list.length, Math.max(100, position?.count || 0, anchorIndex + 1));
     const shown = list.slice(0, pageLimit);
     $('#list-progress').textContent = list.length > pageLimit ? '残りの曲を表示しています…' : '';
     if (mobileLayout.matches) {
@@ -362,6 +399,7 @@
       scheduleMoreSongs(incrementalList);
     }
     updateDataUi();
+    restoreListPosition(position);
     if (focusKey) [...document.querySelectorAll('[data-action]')].find((el) => el.dataset.action === focusKey.action && el.dataset.id === focusKey.id && el.dataset.delta === focusKey.delta && el.offsetParent)?.focus({preventScroll:true});
   }
 
@@ -646,8 +684,8 @@
     $('#song-visible').checked = editing ? song.visible : true;
     $('#form-error').classList.add('hidden');
     $('#song-dialog').showModal();
-    if (defaults.artist && !editing) $('#song-title').focus();
-    else $('#artist-name').focus();
+    if (defaults.artist && !editing) $('#song-title').focus({preventScroll:true});
+    else $('#artist-name').focus({preventScroll:true});
   }
 
   function showError(element, message) {
@@ -694,7 +732,6 @@
     }
     const next = previous ? songs.map((item) => item.id === id ? song : item) : [...songs, song];
     if (!commitSongs(next)) return;
-    render();
     $('#song-dialog').close();
     try {
       if (await persistSongs()) announce(previous ? '曲の内容を更新しました。' : '曲を追加しました。');
@@ -703,7 +740,8 @@
 
   async function handleListAction(event) {
     const button = event.target.closest('[data-action]');
-    if (!button) return;
+    if (!button || button.disabled) return;
+    if (button.matches('button')) event.preventDefault();
     const action = button.dataset.action;
     const song = songs.find((item) => item.id === button.dataset.id);
     if (!song) return;
@@ -719,7 +757,7 @@
     if (!canMutate()) return;
     if (action === 'add-artist') return openSongDialog(null, { artist: song.artist, artistKana: song.artistKana });
     if (action === 'edit') return openSongDialog(song);
-    if (action === 'key-settings') { openSongDialog(song); $('#preset-editor').open = true; $('#preset-choice').focus(); return; }
+    if (action === 'key-settings') { openSongDialog(song); $('#preset-editor').open = true; $('#preset-choice').focus({preventScroll:true}); return; }
     if (action === 'sung' || action === 'quick-sung') { event.preventDefault(); return recordToday(song, action === 'quick-sung'); }
     let next = songs;
     if (action === 'delete') {
@@ -791,7 +829,7 @@
     $('#profile-display-name').value = userDisplayName();
     $('#profile-error').classList.add('hidden');
     $('#profile-dialog').showModal();
-    $('#profile-display-name').focus();
+    $('#profile-display-name').focus({preventScroll:true});
   }
 
   async function saveProfile(event) {
@@ -1119,7 +1157,7 @@
     setupPracticeEvents();
     setupKanaIndex();
     $('#empty-add').addEventListener('click', () => { if (personalView()) openSongDialog(null); });
-    const clearSearch = () => { $('#search-input').value = ''; $('#artist-filter').value = ''; $('#practice-filter').value = ''; $('#tag-filter').value = ''; pageLimit = 100; render(); $('#search-input').focus(); };
+    const clearSearch = () => { $('#search-input').value = ''; $('#artist-filter').value = ''; $('#practice-filter').value = ''; $('#tag-filter').value = ''; pageLimit = 100; render(); $('#search-input').focus({preventScroll:true}); };
     $('#search-clear').addEventListener('click', clearSearch);
     $('#empty-clear').addEventListener('click', clearSearch);
     $('#search-input').addEventListener('keydown', (event) => { if (event.key === 'Escape') clearSearch(); });
@@ -1180,9 +1218,17 @@
     $('#sort-mode').addEventListener('change', () => { pageLimit = 100; render(); });
     $('#show-hidden').addEventListener('change', render);
     document.querySelectorAll('[data-close]').forEach((button) => button.addEventListener('click', () => $('#' + button.dataset.close).close()));
-    document.querySelectorAll('dialog').forEach((dialog) => dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); }));
+    document.querySelectorAll('dialog').forEach(dialog => {
+      let backdropPointer = false;
+      dialog.addEventListener('pointerdown', event => { backdropPointer = event.target === dialog; });
+      dialog.addEventListener('click', event => {
+        if (backdropPointer && event.target === dialog) dialog.close();
+        backdropPointer = false;
+      });
+      dialog.addEventListener('pointercancel', () => { backdropPointer = false; });
+    });
     document.addEventListener('keydown', (event) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); $('#search-input').focus(); }
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); $('#search-input').focus({preventScroll:true}); }
     });
     applyUrlFilters();
     setAuthMode('signup');
@@ -1238,9 +1284,12 @@
     else if (conflictState) message = '別の端末と同じ項目を変更しました。残す内容を選んでください。未保存の変更は端末に保持しています。';
     else if (pendingDrafts.length) message = 'この端末に未保存の下書きがあります。復元するか、CSVで内容を確認できます。';
     else if (storageError) message = '端末への下書き保存を確認できません。ブラウザーの空き容量・保存設定を確認してください。';
-    else if (dirty) message = saving ? '保存しています。変更はこの端末にも保持しています。' : '未保存の変更があります。この端末に保持中です。通信が戻ったら「再送」を押してください。';
-    panel.classList.toggle('hidden', !message || (!personal && loadState !== 'error' && loadState !== 'loading'));
+    else if (dirty && !saving && !saveTask) message = '未保存の変更があります。この端末に保持中です。通信が戻ったら「再送」を押してください。';
+    const hidePanel = !message || (!personal && loadState !== 'error' && loadState !== 'loading');
+    const statusPosition = panel.classList.contains('hidden') !== hidePanel && loadState === 'ready' ? captureListPosition() : null;
+    panel.classList.toggle('hidden', hidePanel);
     $('#data-status-message').textContent = message;
+    restoreListPosition(statusPosition);
     $('#reload-list').classList.toggle('hidden', loadState !== 'error');
     $('#retry-save').classList.toggle('hidden', !personal || !dirty || saving || Boolean(conflictState) || pendingDrafts.length > 0);
     $('#review-conflicts').classList.toggle('hidden', !conflictState);
@@ -1578,7 +1627,11 @@
     renderSessionOrder();
     if (action !== 'remove') {
       const row = $('#session-order').children[next];
-      row.scrollIntoView({block:'nearest'});
+      const order = $('#session-order');
+      const bounds = order.getBoundingClientRect();
+      const target = row.getBoundingClientRect();
+      if (target.top < bounds.top) order.scrollTop += target.top - bounds.top;
+      else if (target.bottom > bounds.bottom) order.scrollTop += target.bottom - bounds.bottom;
       row.querySelector('[data-order="' + action + '"]').focus({preventScroll:true});
     }
     $('#session-notice').textContent = '変更を反映するには「保存して共有」を押してください。';
@@ -1638,7 +1691,7 @@
       $('#session-stop').disabled = false;
       $('#session-error').classList.add('hidden');
       try { await navigator.clipboard.writeText($('#session-url').value); announce('保存して共有URLをコピーしました。'); }
-      catch (_) { $('#session-url').focus(); $('#session-url').select(); announce('保存しました。URLをコピーしてください。'); }
+      catch (_) { $('#session-url').focus({preventScroll:true}); $('#session-url').select(); announce('保存しました。URLをコピーしてください。'); }
     } catch (_) { showError($('#session-error'), '保存できませんでした。通信状態を確認して再度お試しください。'); }
     finally {
       sessionBusy = false;
@@ -1669,7 +1722,7 @@
     const url = $('#session-url').value;
     if (!url) return showError($('#session-error'), '先にリストを保存してください。');
     try { await navigator.clipboard.writeText(url); announce('共有URLをコピーしました。'); }
-    catch (_) { $('#session-url').focus(); $('#session-url').select(); announce('URLを選択しました。コピーしてください。'); }
+    catch (_) { $('#session-url').focus({preventScroll:true}); $('#session-url').select(); announce('URLを選択しました。コピーしてください。'); }
   }
 
   function updateShareDialog() {
@@ -1698,7 +1751,7 @@
       shareRecord = data; updateShareDialog(); updateDataUi();
       if (action === 'enable' || action === 'rotate') {
         try { await navigator.clipboard.writeText(viewerUrl(data.share_id)); announce('閲覧用URLをコピーしました。'); }
-        catch (_) { $('#share-url').focus(); $('#share-url').select(); announce('URL欄を選択しました。コピーしてお使いください。'); }
+        catch (_) { $('#share-url').focus({preventScroll:true}); $('#share-url').select(); announce('URL欄を選択しました。コピーしてお使いください。'); }
       } else announce('閲覧用リンクを停止しました。');
     } catch (_) { showError($('#share-error'), '共有設定を保存できませんでした。現在の状態を変えずに、時間をおいて再度お試しください。'); }
     finally { $('#share-enable').disabled = false; updateShareDialog(); }
@@ -2182,7 +2235,7 @@
       $('#history-add-song').value = song.id; $('#history-add-song').disabled = true;
       $('#history-add-date').value = record.date; fillHistoryPreset(record);
       $('#history-save').textContent = '記録を更新'; $('#history-edit-cancel').classList.remove('hidden');
-      $('#history-add-date').focus(); return;
+      $('#history-add-date').focus({preventScroll:true}); return;
     }
     if (!window.confirm(formatDate(record.date) + '「' + song.title + '」の記録を削除しますか？')) return;
     practice.history = practice.history.filter((r) => r.id !== record.id);
@@ -2197,7 +2250,7 @@
     $('#review-open-button').addEventListener('click',openReview);
     $('#review-period').addEventListener('change',renderReview);
     $('#review-month').addEventListener('change',renderReview);
-    $('#review-months').addEventListener('click',(event) => { const button = event.target.closest('[data-review-month]'); if (!button) return; $('#review-period').value = 'month'; $('#review-month').value = button.dataset.reviewMonth; renderReview(); $('#review-month').focus(); });
+    $('#review-months').addEventListener('click',(event) => { const button = event.target.closest('[data-review-month]'); if (!button) return; $('#review-period').value = 'month'; $('#review-month').value = button.dataset.reviewMonth; renderReview(); $('#review-month').focus({preventScroll:true}); });
     $('#history-more').addEventListener('click',() => { historyLimit+=100; renderHistory(); });
     $('#history-form').addEventListener('submit',saveHistoryRecord);
     $('#history-entry').addEventListener('toggle',() => { if (!$('#history-entry').open && historyEditing) resetHistoryForm(); });
@@ -2237,7 +2290,7 @@
       const preset={id:crypto.randomUUID(),name:'設定'+number,transpose:Number($('#transpose-value').value)};
       editorPractice.presets.push(preset); editorPractice.activePresetId=preset.id;
       renderPresetEditor(); updateTransposeOutput();
-      [...$('#preset-rows').querySelectorAll('input[data-preset-field="name"]')].at(-1).focus();
+      [...$('#preset-rows').querySelectorAll('input[data-preset-field="name"]')].at(-1).focus({preventScroll:true});
     });
   }
 
@@ -2387,7 +2440,7 @@
     const nav=$('#kana-index');
     nav.innerHTML = kanaRows.map(([group]) => '<button type="button" data-kana-row="' + group + '" aria-controls="mobile-song-list">' + group + '</button>').join('');
     nav.addEventListener('pointerdown',(event) => {
-      if (!kanaNavigation.enabled || !event.isPrimary || event.button!==0) return;
+      if (!kanaNavigation.enabled || !event.isPrimary || event.button!==0 || !event.target.closest('button[data-kana-row]')) return;
       event.preventDefault();
       kanaNavigation.dragging=true; kanaNavigation.pointerId=event.pointerId;
       kanaNavigation.pointGroup=''; kanaNavigation.jumpedGroup='';

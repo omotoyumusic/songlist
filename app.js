@@ -242,11 +242,18 @@
   }
 
   function wikiLink(song) {
+    const owner = personalView();
     const url = wikiDestination(song);
+    const id = escapeHtml(song.id);
+    const icon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.8 1.8M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.8-1.8"/></svg>';
+    if (owner && !url) {
+      return '<button type="button" class="operation-menu-button wiki-settings" data-action="wiki-settings" data-id="' + id + '" aria-haspopup="dialog" aria-controls="wiki-dialog" title="ChordWikiのリンクを設定" aria-label="' + escapeHtml(song.title) + 'のChordWikiのリンクを設定">' + icon + '</button>';
+    }
     const title = url ? 'ChordWikiを新しいタブで開いてURLをコピー' : 'ChordWikiのリンク未設定';
     const label = ' title="' + title + '" aria-label="Wiki・' + escapeHtml(song.title) + 'の' + title + '"';
     if (!url) return '<button class="search-menu-button wiki-link" type="button" disabled' + label + '>Wiki</button>';
-    return '<a class="search-menu-button wiki-link" data-wiki-link="' + escapeHtml(song.id) + '" href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer"' + label + '>Wiki</a>';
+    const classes = owner ? 'operation-menu-button wiki-settings linked' : 'search-menu-button wiki-link';
+    return '<a class="' + classes + '" data-wiki-link="' + id + '" href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer"' + label + '>' + (owner ? icon : 'Wiki') + '</a>';
   }
 
   async function copyWikiLink(event) {
@@ -324,10 +331,7 @@
     const id = escapeHtml(song.id);
     const name = escapeHtml(song.title);
     const recorded = song.lastSung === localDate();
-    const linked = Boolean(chordWikiUrl(song.extra?.chordWikiUrl));
-    const wikiTitle = linked ? 'ChordWikiのリンクを変更（設定済み）' : 'ChordWikiのリンクを設定';
-    const settings = '<button type="button" class="operation-menu-button wiki-settings' + (linked ? ' linked' : '') + '" data-action="wiki-settings" data-id="' + id + '" aria-haspopup="dialog" aria-controls="wiki-dialog" title="' + wikiTitle + '" aria-label="' + name + 'の' + wikiTitle + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.8 1.8M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.8-1.8"/></svg></button>';
-    return '<span class="quick-song-actions">' + settings + '<button type="button" class="operation-menu-button quick-sung' + (recorded ? ' recorded-today' : '') + '" data-action="quick-sung" data-id="' + id + '" title="今日歌った" aria-label="' + name + 'を今日歌ったとして記録">☑️</button><button type="button" class="operation-menu-button" data-action="operation-menu" data-id="' + id + '" aria-haspopup="dialog" aria-controls="operation-dialog" title="曲の設定" aria-label="' + name + 'の設定">⚙️</button></span>';
+    return '<span class="quick-song-actions">' + wikiLink(song) + '<button type="button" class="operation-menu-button quick-sung' + (recorded ? ' recorded-today' : '') + '" data-action="quick-sung" data-id="' + id + '" title="今日歌った" aria-label="' + name + 'を今日歌ったとして記録">☑️</button><button type="button" class="operation-menu-button" data-action="operation-menu" data-id="' + id + '" aria-haspopup="dialog" aria-controls="operation-dialog" title="曲の設定" aria-label="' + name + 'の設定">⚙️</button></span>';
   }
 
   function searchRowNumber(value) {
@@ -2120,6 +2124,7 @@
     const visibilityLabel = song.visible ? '閲覧用から非表示にする' : '閲覧用に表示する';
     $('#operation-items').innerHTML = [
       ['toggle-visible', visibilityLabel], ['sung', '今日歌った'], ['add-session', queuedSongs.has(song.id) ? 'セッション選択を取り消す' : 'セッションに追加'],
+      ['wiki-settings', chordWikiUrl(song.extra?.chordWikiUrl) ? 'ChordWikiのリンクを編集' : 'ChordWikiのリンクを設定'],
       ['edit', '編集'], ['delete', '削除']
     ].map(([action, label]) => actionButton(action, song.id, label, label)).join('');
     updateDataUi();

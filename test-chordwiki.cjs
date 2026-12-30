@@ -4,9 +4,9 @@ const {webcrypto} = require('node:crypto');
 const vm = require('node:vm');
 const read = file => readFileSync(__dirname + '/' + file, 'utf8');
 const elements = {};
-for (const id of ['sort-mode','wiki-dialog','wiki-url','wiki-form','wiki-preview','wiki-error','wiki-remove','wiki-song-name','wiki-copy-dialog','wiki-copy-url']) {
+for (const id of ['sort-mode','search-input','show-hidden','artist-filter','tag-filter','practice-filter','wiki-dialog','wiki-url','wiki-form','wiki-preview','wiki-error','wiki-remove','wiki-song-name','wiki-copy-dialog','wiki-copy-url']) {
   elements['#'+id] = {
-    dataset:{}, classList:{add(){},remove(){},toggle(){}}, value:'',
+    id, dataset:{}, classList:{add(){},remove(){},toggle(){}}, value:'',
     removeAttribute(k) { delete this[k]; }, focus(){}, select(){this.selected=true;},
     showModal(){this.open=true;}, close(){this.open=false;}
   };
@@ -18,6 +18,7 @@ const context = vm.createContext({window,navigator,URL,URLSearchParams,crypto:we
 for (const file of ['songlist-core.js','songlist-practice.js']) vm.runInContext(read(file),context);
 const script = read('app.js').replace('  start();\n})();', `  window.api = {
     chordWikiUrl, songRow, songCard, openWikiSettings, saveWikiLink, copyWikiLink, csvCell, csvToSongs,
+    switchListPreset, refreshWikiPreview, filteredSongs, sungKey,
     init(list) {
       songs=list; user={id:'owner'}; loadState='ready'; render=()=>{}; announce=()=>{};
       drafts={ write(){},remove(){} }; persistSongs=async()=>true;
@@ -28,8 +29,31 @@ vm.runInContext(script,context);
 const api=window.api;
 const song = {id:'1',artist:'テスト',title:'曲名',key:'A',transpose:0,notes:'秘密',visible:true,extra:{tags:['タグ']}};
 const href='https://ja.chordwiki.org/wiki/%E6%9B%B2?key=-2&capo=0#part';
+const base='https://ja.chordwiki.org/';
+const plain=base+'wiki/%E6%9B%B2';
+const {chordWikiUrlWithKey:withKey}=window.SonglistCore;
+const activation=link=>({type:'click',target:{closest:()=>link},preventDefault(){throw new Error('Navigation blocked');}});
 const evt={preventDefault(){}};
 (async()=>{
+  for (const [transpose,key] of [[0,0],[-2,-2],[-5,-5],[-6,-6],[-12,0],[12,0],[-13,-1],[7,-5],[6,-6],[24,0],['-17',-5]]) {
+    const expected=key===0 ? plain : base+'wiki.cgi?c=view&t=%E6%9B%B2&key='+key+'&symbol=';
+    for (const stored of [plain,href,base+'wiki.cgi?c=view&t=曲&key=4&symbol=']) {
+      assert.equal(withKey(stored,transpose),expected);
+    }
+  }
+  for (const url of ['',null,undefined,'bad url','https://example.org/wiki/Foo','https://en.chordwiki.org/wiki/Foo',base+'wiki/%ZZ',base+'wiki.cgi?c=view',base+'wiki/']) {
+    assert.equal(withKey(url,-5),url);
+  }
+  console.log('PASS Both ChordWiki formats, octave wrapping, stale keys and unchanged unsupported URLs');
+  const title=encodeURIComponent('イエスタデイ')+'+%28Official'+encodeURIComponent('髭男')+'dism%29';
+  for (const stored of [base+'wiki/イエスタデイ (Official髭男dism)',base+'wiki/'+title,base+'wiki.cgi?c=view&t='+title+'&key=2&symbol=']) {
+    assert.equal(withKey(stored,-5),base+'wiki.cgi?c=view&t='+title+'&key=-5&symbol=');
+    assert.equal(withKey(stored,-12),base+'wiki/'+title);
+  }
+  assert.equal(withKey(base+'wiki/CHA-LA+HEAD-CHA-LA',-2),base+'wiki.cgi?c=view&t=CHA-LA+HEAD-CHA-LA&key=-2&symbol=');
+  assert.equal(withKey(base+'wiki.cgi?c=view&t=A%2BB+C&key=1&symbol=%23%26b',-6),base+'wiki.cgi?c=view&t=A%2BB+C&key=-6&symbol=%23%26b');
+  assert.equal(withKey(base+'wiki/A%2BB%20C?symbol=flat#top',7),base+'wiki.cgi?c=view&t=A%2BB+C&key=-5&symbol=flat');
+  console.log('PASS Japanese titles, parentheses, spaces, literal plus signs and symbol preservation');
   api.init([song]);
   assert.equal(api.chordWikiUrl(' http://ja.chordwiki.org/wiki/曲?key=-2&capo=0#part '),href);
   assert.equal(api.chordWikiUrl('https://ja.chordwiki.org/wiki.cgi?c=view&p=test'),'https://ja.chordwiki.org/wiki.cgi?c=view&p=test');
@@ -51,17 +75,21 @@ const evt={preventDefault(){}};
   console.log('PASS Owner settings order, validation and save without changing song data');
   api.share(true);
   for (const row of [api.songRow(api.current()), api.songCard(api.current())]) {
-    assert.match(row,/data-wiki-link href="[^"]+&amp;capo=0#part" target="_blank" rel="noopener noreferrer".*?>Wiki<\/a>.*data-action="search-menu"/);
+    assert.match(row,/data-wiki-link="1" href="https:\/\/ja\.chordwiki\.org\/wiki\/%E6%9B%B2" target="_blank" rel="noopener noreferrer".*?>Wiki<\/a>.*data-action="search-menu"/);
     assert.doesNotMatch(row,/wiki-settings|quick-sung|秘密/);
   }
   assert.match(api.songRow(song),/wiki-link" type="button" disabled/);
-  const click={type:'click',target:{closest:()=>({href})},preventDefault(){throw new Error('Navigation blocked');}};
+  const link={dataset:{wikiLink:'1'},href};
+  const click=activation(link);
   const pending=api.copyWikiLink(click);
-  assert.deepEqual(clipboard,[href]); await pending;
+  assert.equal(link.href,plain);
+  assert.deepEqual(clipboard,[plain]); await pending;
+  const write=navigator.clipboard.writeText;
   navigator.clipboard.writeText=async()=>{throw new Error('denied');};
   await api.copyWikiLink(click);
-  assert.equal(elements['#wiki-copy-url'].value,href); assert.ok(elements['#wiki-copy-url'].selected);
+  assert.equal(elements['#wiki-copy-url'].value,plain); assert.ok(elements['#wiki-copy-url'].selected);
   assert.ok(elements['#wiki-copy-dialog'].open);
+  navigator.clipboard.writeText=write;
   await api.saveWikiLink({...evt,submitter:elements['#wiki-remove']});
   assert.equal(api.current().extra.chordWikiUrl,href);
   console.log('PASS Read-only Wiki link, disabled state, immediate copy and denied-copy fallback');
@@ -72,7 +100,8 @@ const evt={preventDefault(){}};
   const merge=window.SonglistCore.mergeSongs([song],[api.current()],[{...song,extra:{...song.extra,tags:['タグ2']}}]);
   assert.equal(merge.conflicts.length,0); assert.equal(merge.songs[0].extra.chordWikiUrl,href); assert.equal(merge.songs[0].extra.tags[0],'タグ2');
   api.openWikiSettings(api.current());
-  assert.equal(elements['#wiki-preview'].href,href);
+  assert.equal(elements['#wiki-preview'].href,plain);
+  assert.equal(elements['#wiki-url'].value,href);
   elements['#wiki-url'].value=href+'2';
   await api.saveWikiLink(evt);
   assert.equal(api.current().extra.chordWikiUrl,href+'2');
@@ -80,4 +109,40 @@ const evt={preventDefault(){}};
   await api.saveWikiLink({...evt,submitter:elements['#wiki-remove']});
   assert.deepEqual(JSON.parse(JSON.stringify(api.current())),song);
   console.log('PASS CSV, merge with concurrent tags, link update and removal');
+  const original=base+'wiki/'+encodeURIComponent('えりあし');
+  const presetSong={...song,key:'B',transpose:-12,extra:{chordWikiUrl:original,practice:{
+    activePresetId:'normal',presets:[{id:'normal',name:'通常',transpose:-12},{id:'low',name:'下げ',transpose:-5}]
+  }}};
+  api.init([presetSong,{...presetSong,id:'2',visible:false}]);
+  api.openWikiSettings(api.current());
+  const preview=elements['#wiki-preview'];
+  assert.equal(preview.href,original);
+  const choose=value=>api.switchListPreset({target:{closest:()=>({dataset:{id:'1'},value})}});
+  await choose('low');
+  const shifted=base+'wiki.cgi?c=view&t='+encodeURIComponent('えりあし')+'&key=-5&symbol=';
+  assert.equal(api.sungKey(api.current()),'F#');
+  await api.copyWikiLink(activation(preview));
+  assert.equal(preview.href,shifted); assert.equal(clipboard.at(-1),shifted);
+  assert.equal(elements['#wiki-url'].value,original);
+  api.openWikiSettings(api.current());
+  assert.equal(preview.href,shifted);
+  elements['#wiki-url'].value=base+'wiki.cgi?c=view&t=New+Name&key=4&symbol=flat';
+  api.refreshWikiPreview();
+  await api.copyWikiLink(activation(preview));
+  assert.equal(preview.href,base+'wiki.cgi?c=view&t=New+Name&key=-5&symbol=flat');
+  assert.equal(clipboard.at(-1),preview.href);
+  api.share(true);
+  assert.equal(api.filteredSongs().length,1);
+  for (const row of [api.songRow(api.current()),api.songCard(api.current())]) {
+    assert.ok(row.includes('href="'+shifted.replaceAll('&','&amp;')+'"'));
+  }
+  await api.copyWikiLink(click);
+  assert.equal(link.href,shifted); assert.equal(clipboard.at(-1),shifted);
+  api.share(false);
+  await choose('normal');
+  assert.equal(api.current().transpose,-12);
+  assert.equal(api.current().extra.chordWikiUrl,original);
+  await api.copyWikiLink(click);
+  assert.equal(link.href,original); assert.equal(clipboard.at(-1),original);
+  console.log('PASS Preset changes update desktop, mobile, edited preview and clipboard, keeping hidden songs private');
 })().catch(error=>{console.error(error);process.exitCode=1;});

@@ -236,20 +236,29 @@
     } catch (_) { return ''; }
   }
 
+  function wikiDestination(song, storedUrl = song?.extra?.chordWikiUrl) {
+    // song.transpose is the selected preset's shift used by sungKey() and shared lists.
+    return song ? Core.chordWikiUrlWithKey(chordWikiUrl(storedUrl), song.transpose) : '';
+  }
+
   function wikiLink(song) {
-    const url = chordWikiUrl(song.extra?.chordWikiUrl);
+    const url = wikiDestination(song);
     const title = url ? 'ChordWikiを新しいタブで開いてURLをコピー' : 'ChordWikiのリンク未設定';
     const label = ' title="' + title + '" aria-label="Wiki・' + escapeHtml(song.title) + 'の' + title + '"';
     if (!url) return '<button class="search-menu-button wiki-link" type="button" disabled' + label + '>Wiki</button>';
-    return '<a class="search-menu-button wiki-link" data-wiki-link href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer"' + label + '>Wiki</a>';
+    return '<a class="search-menu-button wiki-link" data-wiki-link="' + escapeHtml(song.id) + '" href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer"' + label + '>Wiki</a>';
   }
 
   async function copyWikiLink(event) {
     if (event.defaultPrevented || (event.type === 'auxclick' && event.button !== 1)) return;
     const link = event.target.closest('a[data-wiki-link]');
     if (!link) return;
-    const url = chordWikiUrl(link.href);
-    if (!url) { event.preventDefault(); return; }
+    // Resolve again on activation, even if the preset changed after rendering.
+    const song = songs.find(item => item.id === link.dataset.wikiLink);
+    const destination = wikiDestination(song, link.id === 'wiki-preview' ? $('#wiki-url').value : undefined);
+    if (!destination) { event.preventDefault(); return; }
+    link.href = destination;
+    const url = link.href;
     // Start copying during the original tap. Leave native new-tab navigation intact.
     try {
       await navigator.clipboard.writeText(url);
@@ -266,7 +275,9 @@
 
   function refreshWikiPreview() {
     const link = $('#wiki-preview');
-    const url = chordWikiUrl($('#wiki-url').value);
+    link.dataset.wikiLink = $('#wiki-form').dataset.id;
+    const song = songs.find(item => item.id === link.dataset.wikiLink);
+    const url = wikiDestination(song, $('#wiki-url').value);
     if (url) link.href = url;
     else link.removeAttribute('href');
     link.classList.toggle('hidden', !url);

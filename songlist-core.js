@@ -102,6 +102,29 @@
       }
     };
   }
+  // Only derive a destination. Keep the original URL, including its symbol, in storage.
+  function chordWikiUrlWithKey(storedUrl, transpose) {
+    if (!storedUrl) return storedUrl;
+    try {
+      const url = new URL(storedUrl);
+      if (url.hostname !== 'ja.chordwiki.org') return storedUrl;
+      let title;
+      if (url.pathname.startsWith('/wiki/')) {
+        // In ChordWiki paths a raw + is a space; an encoded %2B is a literal plus.
+        title = decodeURIComponent(url.pathname.slice('/wiki/'.length).replace(/\+/g, ' '));
+      } else if (url.pathname === '/wiki.cgi') {
+        title = url.searchParams.get('t');
+      }
+      if (!title || title === '.' || title === '..') return storedUrl;
+      const encodedTitle = encodeURIComponent(title).replace(/%20/g, '+')
+        .replace(/\(/g, '%28').replace(/\)/g, '%29');
+      const shift = Number(transpose);
+      const key = Number.isFinite(shift) ? ((shift % 12 + 18) % 12) - 6 : 0;
+      if (key === 0) return 'https://ja.chordwiki.org/wiki/' + encodedTitle;
+      const symbol = encodeURIComponent(url.searchParams.get('symbol') ?? '');
+      return 'https://ja.chordwiki.org/wiki.cgi?c=view&t=' + encodedTitle + '&key=' + key + '&symbol=' + symbol;
+    } catch (_) { return storedUrl; }
+  }
   function searchDestinations(song) {
     const query = song.artist + ' ' + song.title;
     return [
@@ -114,5 +137,5 @@
       { label:'Wikipedia検索', href:'https://www.google.com/search?q=' + encodeURIComponent(query + ' Wikipedia') }
     ];
   }
-  root.SonglistCore = { mergeSongs, resolveMerge, identity, draftStore, equal, clean, searchDestinations };
+  root.SonglistCore = { mergeSongs, resolveMerge, identity, draftStore, equal, clean, chordWikiUrlWithKey, searchDestinations };
 })(typeof window === 'undefined' ? globalThis : window);

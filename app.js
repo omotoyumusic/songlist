@@ -230,8 +230,15 @@
     return '<span class="quick-song-actions"><button type="button" class="operation-menu-button quick-sung' + (recorded ? ' recorded-today' : '') + '" data-action="quick-sung" data-id="' + id + '" title="今日歌った" aria-label="' + name + 'を今日歌ったとして記録">☑️</button><button type="button" class="operation-menu-button" data-action="operation-menu" data-id="' + id + '" aria-haspopup="dialog" aria-controls="operation-dialog" title="曲の設定" aria-label="' + name + 'の設定">⚙️</button></span>';
   }
 
+  function searchRowNumber(value) {
+    const match = String(value || '').normalize('NFKC').trim().match(/^(?:#|no\.?)?\s*(\d+)$/i);
+    return match ? Number(match[1]) : null;
+  }
+
   function filteredSongs() {
-    const terms = normalizeReading($('#search-input').value).toLocaleLowerCase('ja').split(/\s+/u).filter(Boolean);
+    const query = $('#search-input').value;
+    const rowNumber = searchRowNumber(query);
+    const terms = rowNumber === null ? normalizeReading(query).toLocaleLowerCase('ja').split(/\s+/u).filter(Boolean) : [];
     const showHidden = personalView() && $('#show-hidden').checked;
     const artistFilter = $('#artist-filter').value;
     const tagFilter = $('#tag-filter').value;
@@ -250,7 +257,9 @@
       const fields = searchable.map((value) => normalizeReading(value).toLocaleLowerCase('ja'));
       return terms.every((term) => fields.some((value) => value.includes(term)));
     });
-    return sortSongs(list);
+    const sorted = sortSongs(list);
+    if (rowNumber === null) return sorted;
+    return rowNumber > 0 && rowNumber <= sorted.length ? [sorted[rowNumber - 1]] : [];
   }
 
   function actionButton(action, id, label, title, icon, extra) {
@@ -331,18 +340,21 @@
     const notesHead = canEdit ? '<th scope="col">備考</th>' : '';
     const notesCol = canEdit ? '<col class="notes">' : '';
     const listType = canEdit ? ' owner-list' : ' public-list';
-    const numberWidth = Math.max(30, String(list.length).length * 8 + 12);
+    const rowNumber = searchRowNumber($('#search-input').value);
+    const firstIndex = rowNumber === null ? 0 : rowNumber - 1;
+    const numberDigits = String(firstIndex + list.length).length;
+    const numberWidth = Math.max(30, numberDigits * 8 + 12);
     pageLimit = Math.min(100, list.length);
     const shown = list.slice(0, pageLimit);
     $('#list-progress').textContent = list.length > pageLimit ? '残りの曲を表示しています…' : '';
     if (mobileLayout.matches) {
       if ($('#song-list').hasChildNodes()) $('#song-list').replaceChildren();
-      $('#mobile-song-list').style.setProperty('--card-number-width', Math.max(21, String(list.length).length * 7 + 3) + 'px');
-      $('#mobile-song-list').innerHTML = shown.map(songCard).join('');
+      $('#mobile-song-list').style.setProperty('--card-number-width', Math.max(21, numberDigits * 7 + 3) + 'px');
+      $('#mobile-song-list').innerHTML = shown.map((song, index) => songCard(song, firstIndex + index)).join('');
       $('#mobile-song-list').querySelectorAll('.song-card').forEach((card) => { card.open = openMobileSongs.has(card.dataset.songId); });
     } else {
       if ($('#mobile-song-list').hasChildNodes()) $('#mobile-song-list').replaceChildren();
-      $('#song-list').innerHTML = '<table class="song-table' + listType + '" style="--number-column-width:' + numberWidth + 'px"><colgroup><col class="number"><col class="artist"><col class="title"><col class="key"><col class="search"><col class="last">' + notesCol + actionCol + '</colgroup><thead><tr><th class="song-number" scope="col">No.</th><th scope="col">アーティスト</th><th scope="col">曲名</th><th class="key-heading" scope="col"><span class="fit-heading">（移調）原曲 → 歌うキー / 平行調</span></th><th class="search-heading" scope="col" title="Chordwiki・YouTube・カラオケ・コード譜・歌詞・JASRAC"><span class="fit-heading">検索</span></th><th class="last-heading" scope="col"><span class="fit-heading">最後に歌った日</span></th>' + notesHead + actionHead + '</tr></thead><tbody>' + shown.map(songRow).join('') + '</tbody></table>';
+      $('#song-list').innerHTML = '<table class="song-table' + listType + '" style="--number-column-width:' + numberWidth + 'px"><colgroup><col class="number"><col class="artist"><col class="title"><col class="key"><col class="search"><col class="last">' + notesCol + actionCol + '</colgroup><thead><tr><th class="song-number" scope="col">No.</th><th scope="col">アーティスト</th><th scope="col">曲名</th><th class="key-heading" scope="col"><span class="fit-heading">（移調）原曲 → 歌うキー / 平行調</span></th><th class="search-heading" scope="col" title="Chordwiki・YouTube・カラオケ・コード譜・歌詞・JASRAC"><span class="fit-heading">検索</span></th><th class="last-heading" scope="col"><span class="fit-heading">最後に歌った日</span></th>' + notesHead + actionHead + '</tr></thead><tbody>' + shown.map((song, index) => songRow(song, firstIndex + index)).join('') + '</tbody></table>';
       fitTableColumns();
     }
     if (pageLimit < list.length && loadState === 'ready') {

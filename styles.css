@@ -411,8 +411,8 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .operation-items .row-action { display: flex; justify-content: flex-start; width: 100%; height: auto; min-height: 48px; padding: 10px 14px; border-color: #d8e6dc; color: #396149; background: #f8fcf9; font-size: 13px; line-height: 1.6; text-align: left; }
 .operation-items [data-action="delete"] { color: #a34136; border-color: #eccac5; background: #fff8f6; }
 @media (min-width: 701px) {
-  .song-table { --key-column-width: 230px; --search-column-width: 48px; --last-column-width: 82px; --actions-column-width: 44px; --fixed-columns-width: calc(var(--key-column-width) + var(--search-column-width) + var(--last-column-width)); }
-  .song-table.owner-list { --key-column-width: 320px; --fixed-columns-width: calc(var(--key-column-width) + var(--search-column-width) + var(--last-column-width) + var(--actions-column-width)); }
+  .song-table { --key-column-width: 230px; --search-column-width: 48px; --last-column-width: 82px; --actions-column-width: 44px; --fixed-columns-width: calc(var(--number-column-width, 36px) + var(--key-column-width) + var(--search-column-width) + var(--last-column-width)); }
+  .song-table.owner-list { --key-column-width: 320px; --fixed-columns-width: calc(var(--number-column-width, 36px) + var(--key-column-width) + var(--search-column-width) + var(--last-column-width) + var(--actions-column-width)); }
   .song-table:is(.owner-list, .authenticated-list, .public-list) col.key { width: var(--key-column-width); }
   .song-table:is(.owner-list, .authenticated-list, .public-list) col.search { width: var(--search-column-width); }
   .song-table:is(.owner-list, .authenticated-list, .public-list) col.last { width: var(--last-column-width); }
@@ -577,4 +577,17 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 @media (max-width: 700px) {
   .song-card summary .song-tags { grid-column: 1 / -1; grid-row: 3; }
   .song-card[open] summary .song-tags { grid-row: 5; }
+}
+
+.song-table col.number { width: var(--number-column-width, 36px); }
+.song-table .song-number { text-align: center; color: #718579; font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; padding-inline: 2px; }
+.card-number { grid-area: number; align-self: center; text-align: center; color: #718579; font-size: 10px; font-variant-numeric: tabular-nums; }
+@media (max-width: 700px) {
+  .song-card summary { grid-template-columns: var(--card-number-width, 24px) minmax(0, 1fr) auto 32px; grid-template-areas: "number title key arrow" "number artist key arrow"; }
+  .song-card:has(.quick-song-actions) summary { grid-template-columns: var(--card-number-width, 24px) minmax(0, 1fr) auto 66px 18px; grid-template-areas: "number title key actions arrow" "number artist key actions arrow"; }
+  .song-card[open] summary { grid-template-columns: var(--card-number-width, 24px) minmax(0, 1fr) 32px; grid-template-areas: "number title arrow" "number artist arrow" ". key arrow"; }
+  .song-card:has(.quick-song-actions)[open] summary { grid-template-columns: var(--card-number-width, 24px) minmax(0, 1fr) 66px 18px; grid-template-areas: "number title actions arrow" "number artist actions arrow" ". key key key"; }
+  .card-singing-count { grid-column: 3; }
+  .song-card[open] .card-singing-count { grid-column: 2; }
+  .song-card summary .song-tags { grid-column: 2 / -1; }
 }

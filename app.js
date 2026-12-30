@@ -257,7 +257,7 @@
     return '<button class="row-action ' + (extra || '') + '" type="button" data-action="' + action + '" data-id="' + escapeHtml(id) + '" title="' + escapeHtml(title) + '" aria-label="' + escapeHtml(title) + '">' + (icon || escapeHtml(label)) + '</button>';
   }
 
-  function songRow(song) {
+  function songRow(song, index = 0) {
     const key = sungKey(song);
     const relative = parallelKey(key);
     const original = song.key || '—';
@@ -274,7 +274,7 @@
     const songReading = personalView() ? '<div class="cell-scroll reading-scroll" title="曲名の読み仮名"><span class="song-reading">' + escapeHtml(song.songKana) + '</span></div>' : '';
     const artistAddButton = personalView() ? '<button class="artist-add-button" type="button" data-action="add-artist" data-id="' + escapeHtml(song.id) + '" title="このアーティストの曲を追加" aria-label="' + escapeHtml(song.artist) + 'の曲を追加"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>' : '';
     return '<tr class="' + (song.visible ? '' : 'is-hidden-song') + '" data-song-id="' + escapeHtml(song.id) + '" data-kana-group="' + kanaGroup(song) + '">' +
-      '<td><div class="artist-cell"><div class="artist-main"><div class="artist-info"><div class="cell-scroll"><span class="artist-name" title="' + escapeHtml(song.artist) + '">' + escapeHtml(song.artist) + hiddenMark + '</span></div>' + artistReading + '</div>' + artistAddButton + '</div></div></td>' +
+      '<td class="song-number">' + (index + 1) + '</td><td><div class="artist-cell"><div class="artist-main"><div class="artist-info"><div class="cell-scroll"><span class="artist-name" title="' + escapeHtml(song.artist) + '">' + escapeHtml(song.artist) + hiddenMark + '</span></div>' + artistReading + '</div>' + artistAddButton + '</div></div></td>' +
       '<td><div class="song-cell"><div class="cell-scroll"><button class="song-name song-title-search" type="button" data-action="search-menu" data-id="' + escapeHtml(song.id) + '" aria-haspopup="dialog" aria-controls="search-dialog" aria-label="' + escapeHtml(song.artist + ' ' + song.title + 'の検索先を選ぶ') + '">' + escapeHtml(song.title) + '</button></div>' + songReading + tagMarkup(song) + '</div></td>' +
       '<td class="key-column-cell"><div class="key-stack"><div class="key-cell">' + quickKey + '</div>' + (personalView() ? presetSwitcher(song) : '') + '</div></td>' +
       searchCell +
@@ -331,16 +331,18 @@
     const notesHead = canEdit ? '<th scope="col">備考</th>' : '';
     const notesCol = canEdit ? '<col class="notes">' : '';
     const listType = canEdit ? ' owner-list' : ' public-list';
+    const numberWidth = Math.max(30, String(list.length).length * 8 + 12);
     pageLimit = Math.min(100, list.length);
     const shown = list.slice(0, pageLimit);
     $('#list-progress').textContent = list.length > pageLimit ? '残りの曲を表示しています…' : '';
     if (mobileLayout.matches) {
       if ($('#song-list').hasChildNodes()) $('#song-list').replaceChildren();
+      $('#mobile-song-list').style.setProperty('--card-number-width', Math.max(21, String(list.length).length * 7 + 3) + 'px');
       $('#mobile-song-list').innerHTML = shown.map(songCard).join('');
       $('#mobile-song-list').querySelectorAll('.song-card').forEach((card) => { card.open = openMobileSongs.has(card.dataset.songId); });
     } else {
       if ($('#mobile-song-list').hasChildNodes()) $('#mobile-song-list').replaceChildren();
-      $('#song-list').innerHTML = '<table class="song-table' + listType + '"><colgroup><col class="artist"><col class="title"><col class="key"><col class="search"><col class="last">' + notesCol + actionCol + '</colgroup><thead><tr><th scope="col">アーティスト</th><th scope="col">曲名</th><th class="key-heading" scope="col"><span class="fit-heading">（移調）原曲 → 歌うキー / 平行調</span></th><th class="search-heading" scope="col" title="Chordwiki・YouTube・カラオケ・コード譜・歌詞・JASRAC"><span class="fit-heading">検索</span></th><th class="last-heading" scope="col"><span class="fit-heading">最後に歌った日</span></th>' + notesHead + actionHead + '</tr></thead><tbody>' + shown.map(songRow).join('') + '</tbody></table>';
+      $('#song-list').innerHTML = '<table class="song-table' + listType + '" style="--number-column-width:' + numberWidth + 'px"><colgroup><col class="number"><col class="artist"><col class="title"><col class="key"><col class="search"><col class="last">' + notesCol + actionCol + '</colgroup><thead><tr><th class="song-number" scope="col">No.</th><th scope="col">アーティスト</th><th scope="col">曲名</th><th class="key-heading" scope="col"><span class="fit-heading">（移調）原曲 → 歌うキー / 平行調</span></th><th class="search-heading" scope="col" title="Chordwiki・YouTube・カラオケ・コード譜・歌詞・JASRAC"><span class="fit-heading">検索</span></th><th class="last-heading" scope="col"><span class="fit-heading">最後に歌った日</span></th>' + notesHead + actionHead + '</tr></thead><tbody>' + shown.map(songRow).join('') + '</tbody></table>';
       fitTableColumns();
     }
     if (pageLimit < list.length && loadState === 'ready') {
@@ -363,7 +365,7 @@
       const chunk = state.list.slice(pageLimit, end);
       const container = state.mobile ? $('#mobile-song-list') : $('#song-list table')?.tBodies[0];
       if (!container) return;
-      container.insertAdjacentHTML('beforeend', chunk.map(state.mobile ? songCard : songRow).join(''));
+      container.insertAdjacentHTML('beforeend', chunk.map((song, index) => (state.mobile ? songCard : songRow)(song, pageLimit + index)).join(''));
       if (state.mobile) chunk.forEach((song) => { if (openMobileSongs.has(song.id)) { const card = [...container.children].find((node) => node.dataset.songId === song.id); if (card) card.open = true; } });
       pageLimit = end;
     }
@@ -1348,12 +1350,12 @@
     if (!window.confirm('「' + source + '」の' + songs.filter((s) => s.artist === source).length + '曲を更新しますか？')) return;
     if (commitSongs(next)) { $('#artist-manage-dialog').close(); await persistSongs(); }
   }
-  function songCard(song) {
+  function songCard(song, index = 0) {
     const key = sungKey(song), relative = parallelKey(key);
     const personal = personalView();
     const button = (action, label, delta = '') => '<button type="button" class="button button-outline" data-action="' + action + '" data-id="' + escapeHtml(song.id) + '"' + (delta ? ' data-delta="' + delta + '"' : '') + '>' + label + '</button>';
     const fullKey = '<span class="key-chip">(' + signed(song.transpose) + ')</span> <span>' + escapeHtml(song.key || '未設定') + '</span> → <span class="key-chip">' + escapeHtml(key || '—') + '</span> / <span class="parallel-chip">' + escapeHtml(relative || '—') + '</span>';
-    return '<details class="song-card' + (!song.visible ? ' is-hidden-song' : '') + '" data-song-id="' + escapeHtml(song.id) + '" data-kana-group="' + kanaGroup(song) + '"><summary><button class="card-title song-title-search" type="button" data-action="search-menu" data-id="' + escapeHtml(song.id) + '" aria-haspopup="dialog" aria-controls="search-dialog" aria-label="' + escapeHtml(song.artist + ' ' + song.title + 'の検索先を選ぶ') + '">' + escapeHtml(song.title) + '</button><span class="card-artist">' + escapeHtml(song.artist) + (!song.visible ? '・非表示' : '') + '</span><span class="card-key">' + fullKey + '</span>' + (!personal && Number.isInteger(song.singingCount) ? '<span class="card-singing-count">歌唱履歴' + song.singingCount + '回</span>' : '') + (personal ? quickSongActions(song) : '') + tagMarkup(song) + '<span class="card-chevron" aria-hidden="true">⌄</span></summary><div class="card-details">' +
+    return '<details class="song-card' + (!song.visible ? ' is-hidden-song' : '') + '" data-song-id="' + escapeHtml(song.id) + '" data-kana-group="' + kanaGroup(song) + '"><summary><span class="card-number">' + (index + 1) + '</span><button class="card-title song-title-search" type="button" data-action="search-menu" data-id="' + escapeHtml(song.id) + '" aria-haspopup="dialog" aria-controls="search-dialog" aria-label="' + escapeHtml(song.artist + ' ' + song.title + 'の検索先を選ぶ') + '">' + escapeHtml(song.title) + '</button><span class="card-artist">' + escapeHtml(song.artist) + (!song.visible ? '・非表示' : '') + '</span><span class="card-key">' + fullKey + '</span>' + (!personal && Number.isInteger(song.singingCount) ? '<span class="card-singing-count">歌唱履歴' + song.singingCount + '回</span>' : '') + (personal ? quickSongActions(song) : '') + tagMarkup(song) + '<span class="card-chevron" aria-hidden="true">⌄</span></summary><div class="card-details">' +
       (personal ? presetSwitcher(song) + '<p class="card-reading">読み：' + escapeHtml(song.artistKana + ' / ' + song.songKana) + '</p><div class="card-transpose">' + button('transpose','− 半音下げる','-1') + button('transpose','＋ 半音上げる','1') + '</div>' : '') +
       '<p>最後に歌った日：' + escapeHtml(formatDate(song.lastSung)) + (personal ? ' ／ 記録 ' + Practice.get(song).history.length + '回' : '') + '</p>' +
       (personal ? '<p class="card-notes">備考：' + escapeHtml(song.notes || '未入力') + '</p>' : '') +

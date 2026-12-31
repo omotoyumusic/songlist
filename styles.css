@@ -332,7 +332,22 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .search-group h3 { margin: 8px 0; color: #52755d; font-size: 12px; }
 .search-group-links { display: grid; gap: 8px; }
 .card-search-actions .search-group-links { display: flex; flex-wrap: wrap; }
-.card-search-actions .wiki-link { flex-basis: 100%; }
+.wiki-key-choices {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+  width: 100%; padding: 10px; border-radius: 12px;
+  border: 1px solid #c4e2cf; background: #eff8f2; color: var(--green-900);
+}
+.wiki-key-choices strong { grid-column: 1 / -1; text-align: center; font-size: 13px; line-height: 1.5; }
+.search-group-links .wiki-key-choices .button {
+  min-width: 0; min-height: 46px; padding: 0 6px; gap: 5px; font-size: 13px;
+  text-decoration: none; color: var(--green-800); background: white; border-color: #80b795;
+}
+.wiki-key-choices .button[data-wiki-key="configured"] { color: #fff; background: #1d7548; border-color: #1d7548; }
+.wiki-key-choices a[data-wiki-key="configured"]:hover { background: var(--green-800); }
+.wiki-key-choices a[data-wiki-key="original"]:hover { background: #ddf0e4; }
+.wiki-key-choices .button:focus-visible { outline: 3px solid var(--green-900); outline-offset: 2px; }
+.wiki-key-choices:has(:disabled) { background: #f6f8f7; border-color: #e0e6e2; color: #627068; }
+.search-group-links .wiki-key-choices .button:disabled { background: #eef1ef; border-color: #dce4df; color: #67736c; opacity: 1; transform: none; }
 .work-info-section { margin-top: 20px; padding-top: 16px; border-top: 1px solid #e3eee6; }
 .work-info-section h3 { margin: 0 0 10px; color: #244b32; font-size: 14px; }
 .work-info-section h3 small { display: block; color: #718579; font-size: 11px; font-weight: 400; }

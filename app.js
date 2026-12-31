@@ -236,14 +236,32 @@
     } catch (_) { return ''; }
   }
 
-  function wikiDestination(song, storedUrl = song?.extra?.chordWikiUrl) {
-    // song.transpose is the selected preset's shift used by sungKey() and shared lists.
-    return song ? Core.chordWikiUrlWithKey(chordWikiUrl(storedUrl), song.transpose) : '';
+  function wikiDestination(song, { mode, storedUrl = song?.extra?.chordWikiUrl } = {}) {
+    if (!song) return '';
+    // The original key overrides the shift for this link only, even for saved wiki.cgi URLs.
+    return Core.chordWikiUrlWithKey(chordWikiUrl(storedUrl), mode === 'original' ? 0 : song.transpose);
   }
 
-  function wikiLink(song, placement = 'list') {
-    const inSearch = placement === 'search';
-    const ownerIcon = !inSearch && personalView();
+  function wikiAnchor(song, url, classes, content, label, mode) {
+    const keyMode = mode ? ' data-wiki-key="' + mode + '"' : '';
+    return '<a class="' + classes + '" data-wiki-link="' + escapeHtml(song.id) + '" href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer"' + keyMode + label + '>' + content + '</a>';
+  }
+
+  function wikiKeyChoices(song) {
+    const configured = wikiDestination(song);
+    const original = configured && wikiDestination(song, { mode: 'original' });
+    const choice = (mode, url, label) => {
+      if (!url) return '<button class="button" type="button" disabled>' + label + '</button>';
+      return wikiAnchor(song, url, 'button', label + '<span aria-hidden="true">↗</span>',
+        ' title="' + label + 'で新しいタブを開いてURLをコピー"', mode);
+    };
+    return '<div class="wiki-key-choices" role="group" aria-label="ChordWiki 直リンク">' +
+      '<strong>ChordWiki 直リンク' + (configured ? '' : '（未設定）') + '</strong>' +
+      choice('configured', configured, '設定キー') + choice('original', original, '原曲キー') + '</div>';
+  }
+
+  function wikiLink(song) {
+    const ownerIcon = personalView();
     const url = wikiDestination(song);
     const id = escapeHtml(song.id);
     const icon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.8 1.8M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.8-1.8"/></svg>';
@@ -251,13 +269,10 @@
       return '<button type="button" class="operation-menu-button wiki-settings" data-action="wiki-settings" data-id="' + id + '" aria-haspopup="dialog" aria-controls="wiki-dialog" title="ChordWikiのリンクを設定" aria-label="' + escapeHtml(song.title) + 'のChordWikiのリンクを設定">' + icon + '</button>';
     }
     const title = url ? 'ChordWikiを新しいタブで開いてURLをコピー' : 'ChordWikiのリンク未設定';
-    const text = inSearch ? 'ChordWiki直リンク' : 'Wiki';
-    const label = ' title="' + title + '" aria-label="' + text + '・' + escapeHtml(song.title) + 'の' + title + '"';
-    const classes = inSearch ? 'button button-outline wiki-link' : 'search-menu-button wiki-link';
-    if (!url) return '<button class="' + classes + '" type="button" disabled' + label + '>' + text + (inSearch ? '（未設定）' : '') + '</button>';
-    const linkClass = ownerIcon ? 'operation-menu-button wiki-settings linked' : classes;
-    const content = ownerIcon ? icon : text + (inSearch ? ' ↗' : '');
-    return '<a class="' + linkClass + '" data-wiki-link="' + id + '" href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer"' + label + '>' + content + '</a>';
+    const label = ' title="' + title + '" aria-label="Wiki・' + escapeHtml(song.title) + 'の' + title + '"';
+    if (!url) return '<button class="search-menu-button wiki-link" type="button" disabled' + label + '>Wiki</button>';
+    const classes = ownerIcon ? 'operation-menu-button wiki-settings linked' : 'search-menu-button wiki-link';
+    return wikiAnchor(song, url, classes, ownerIcon ? icon : 'Wiki', label);
   }
 
   async function copyWikiLink(event) {
@@ -266,7 +281,10 @@
     if (!link) return;
     // Resolve again on activation, even if the preset changed after rendering.
     const song = songs.find(item => item.id === link.dataset.wikiLink);
-    const destination = wikiDestination(song, link.id === 'wiki-preview' ? $('#wiki-url').value : undefined);
+    const destination = wikiDestination(song, {
+      mode: link.dataset.wikiKey,
+      storedUrl: link.id === 'wiki-preview' ? $('#wiki-url').value : undefined
+    });
     if (!destination) { event.preventDefault(); return; }
     link.href = destination;
     const url = link.href;
@@ -288,7 +306,7 @@
     const link = $('#wiki-preview');
     link.dataset.wikiLink = $('#wiki-form').dataset.id;
     const song = songs.find(item => item.id === link.dataset.wikiLink);
-    const url = wikiDestination(song, $('#wiki-url').value);
+    const url = wikiDestination(song, { storedUrl: $('#wiki-url').value });
     if (url) link.href = url;
     else link.removeAttribute('href');
     link.classList.toggle('hidden', !url);
@@ -1977,7 +1995,7 @@
     const link = (item) => '<a class="button button-outline" href="' + escapeHtml(item.href) + '" target="_blank" rel="noopener noreferrer" aria-label="' + escapeHtml(item.ariaLabel || song.artist + ' ' + song.title + 'を' + item.label + 'で検索（新しいタブ）') + '">' + item.label + ' ↗</a>';
     const group = (name, labels, first = '') => '<section class="search-group"><h3>' + name + '</h3><div class="search-group-links">' + first + items.filter((item) => labels.includes(item.label)).map(link).join('') + '</div></section>';
     return group('動画', ['YouTube', 'YouTube カラオケ']) +
-      group('歌詞・コード', ['Chordwiki', 'コード譜', '歌詞'], wikiLink(song, 'search')) +
+      group('歌詞・コード', ['Chordwiki', 'コード譜', '歌詞'], wikiKeyChoices(song)) +
       group('楽曲情報', ['作詞作曲検索', 'Wikipedia検索']) +
       '<button type="button" class="button button-outline" data-action="work-info" data-id="' + escapeHtml(song.id) + '">楽曲情報</button>';
   }

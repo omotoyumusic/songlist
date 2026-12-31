@@ -155,18 +155,29 @@ const evt={preventDefault(){}};
     for (const render of [api.searchLinks,api.songCard]) {
       const html=render(api.current());
       const group=html.split('<h3>歌詞・コード</h3>')[1].split('</section>')[0];
-      assert.ok(group.startsWith('<div class="search-group-links"><a class="button button-outline wiki-link" data-wiki-link="1" href="'+shifted.replaceAll('&','&amp;')+'" target="_blank" rel="noopener noreferrer"'));
-      assert.match(group,/>ChordWiki直リンク ↗<\/a><a [^>]*href="https:\/\/www\.google\.com\/search\?q=[^"]*Chordwiki"[^>]*>Chordwiki ↗<\/a>/);
-      assert.equal(group.match(/data-wiki-link=/g).length,1);
+      assert.match(group,/role="group" aria-label="ChordWiki 直リンク"><strong>ChordWiki 直リンク<\/strong>/);
+      const choices=[...group.matchAll(/<a [^>]*data-wiki-link="1" href="([^"]+)" target="_blank" rel="noopener noreferrer" data-wiki-key="([^"]+)"[^>]*>([^<]+)/g)];
+      assert.deepEqual(choices.map(([,url,mode,label])=>[url.replaceAll('&amp;','&'),mode,label]),[
+        [shifted,'configured','設定キー'],[original,'original','原曲キー']
+      ]);
+      assert.match(group,/<\/a><\/div><a [^>]*href="https:\/\/www\.google\.com\/search\?q=[^"]*Chordwiki"[^>]*>Chordwiki ↗<\/a>/);
+      for (const [,url,mode] of choices) {
+        const direct={dataset:{wikiLink:'1',wikiKey:mode},href:'stale'};
+        await api.copyWikiLink(activation(direct));
+        assert.equal(direct.href,url.replaceAll('&amp;','&'));
+        assert.equal(clipboard.at(-1),direct.href);
+        assert.equal(api.current().transpose,-5);
+        assert.equal(api.current().extra.chordWikiUrl,original);
+      }
       for (const unset of [song,{...song,extra:{chordWikiUrl:'https://example.org/wiki/Test'}}]) {
         const missing=render(unset).split('<h3>歌詞・コード</h3>')[1].split('</section>')[0];
-        assert.match(missing,/<button [^>]*disabled[^>]*>ChordWiki直リンク（未設定）<\/button><a [^>]*>Chordwiki ↗<\/a>/);
+        assert.match(missing,/ChordWiki 直リンク（未設定）<\/strong><button [^>]*disabled>設定キー<\/button><button [^>]*disabled>原曲キー<\/button><\/div><a [^>]*>Chordwiki ↗<\/a>/);
         assert.doesNotMatch(missing,/data-wiki-link|wiki-settings|example\.org/);
       }
     }
   }
   api.share(false);
-  console.log('PASS Direct link above Chordwiki search in both lists and mobile cards, with disabled fallback');
+  console.log('PASS Grouped key links, original and configured copies, disabled fallback, both lists and mobile cards');
   await api.copyWikiLink(activation(preview));
   assert.equal(preview.href,shifted); assert.equal(clipboard.at(-1),shifted);
   assert.equal(elements['#wiki-url'].value,original);
@@ -190,8 +201,21 @@ const evt={preventDefault(){}};
   await choose('normal');
   assert.equal(api.current().transpose,-12);
   assert.equal(api.current().extra.chordWikiUrl,original);
-  assert.ok(api.searchLinks(api.current()).includes('data-wiki-link="1" href="'+original+'"'));
+  assert.equal(api.searchLinks(api.current()).split('data-wiki-link="1" href="'+original+'"').length-1,2);
   await api.copyWikiLink(click);
   assert.equal(link.href,original); assert.equal(clipboard.at(-1),original);
   console.log('PASS Preset changes update desktop, mobile, edited preview and clipboard, keeping hidden songs private');
+  const storedCgi=base+'wiki.cgi?c=view&t=New+Name&key=3&symbol=flat';
+  api.init([{...song,transpose:-2,extra:{chordWikiUrl:storedCgi}}]);
+  const legacy=api.searchLinks(api.current());
+  const originalLink={dataset:{wikiLink:'1',wikiKey:'original'},href:storedCgi};
+  await api.copyWikiLink(activation(originalLink));
+  assert.equal(originalLink.href,base+'wiki/New+Name');
+  assert.equal(clipboard.at(-1),originalLink.href);
+  assert.ok(legacy.includes('href="'+originalLink.href+'"'));
+  await api.copyWikiLink(click);
+  assert.equal(link.href,base+'wiki.cgi?c=view&t=New+Name&key=-2&symbol=flat');
+  assert.equal(clipboard.at(-1),link.href);
+  assert.equal(api.current().extra.chordWikiUrl,storedCgi);
+  console.log('PASS Original key strips stored CGI shift without changing future default links');
 })().catch(error=>{console.error(error);process.exitCode=1;});

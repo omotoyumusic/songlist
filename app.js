@@ -487,7 +487,7 @@
         return '<div class="artist-song" data-song-id="' + id + '" data-kana-group="' + kanaGroup(song) + '">' +
           '<div class="artist-song-main"><span class="artist-song-number">' + number + '</span><button class="song-title-search artist-song-title" type="button" data-action="search-menu" data-id="' + id + '" aria-haspopup="dialog">' + title + '</button>' +
           (!song.visible ? '<span class="hidden-pill">非表示</span>' : '') + '</div>' +
-          '<div class="artist-song-meta"><span class="key-chip">(' + signed(song.transpose) + ')</span><span>' + escapeHtml(key || '—') + '</span>' + tagMarkup(song) + '</div>' +
+          '<div class="artist-song-meta"><span class="key-chip">(' + signed(song.transpose) + ')</span><span>' + escapeHtml(key || '—') + '</span></div>' +
           '<div class="artist-song-controls">' + controls + '</div></div>';
       }).join('');
       return '<details class="artist-group" data-artist="' + escapeHtml(artist) + '"' + (collapsedArtists.has(artist) ? '' : ' open') + '><summary><strong>' + escapeHtml(artist) + '</strong><span class="artist-group-count">' + entries.length + '曲</span></summary><div class="artist-song-list">' + rows + '</div></details>';

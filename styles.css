@@ -591,7 +591,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 #wiki-preview { color: var(--green-800); font-size: 13px; text-underline-offset: 3px; }
 .quick-sung.recorded-today { background: hsl(calc(139.09 + var(--theme-hue-shift, 0)) clamp(0%, calc(40.74% * var(--theme-saturation, 1)), 100%) 89.41%); border-color: hsl(calc(136.84 + var(--theme-hue-shift, 0)) clamp(0%, calc(28.08% * var(--theme-saturation, 1)), 100%) 60.20%); }
 .song-tags { display: flex; flex-wrap: wrap; gap: 3px; min-width: 0; }
-.song-tag { color: hsl(calc(140.00 + var(--theme-hue-shift, 0)) clamp(0%, calc(31.47% * var(--theme-saturation, 1)), 100%) 28.04%); background: hsl(calc(130.91 + var(--theme-hue-shift, 0)) clamp(0%, calc(31.43% * var(--theme-saturation, 1)), 100%) 93.14%); padding: 1px 6px; border-radius: 5px; font-size: 11px; overflow-wrap: anywhere; }
+.song-tag { color: hsl(calc(140.00 + var(--theme-hue-shift, 0)) clamp(0%, calc(31.47% * var(--theme-saturation, 1)), 100%) 28.04%); background: transparent; padding: 1px 6px; border-radius: 5px; font-size: 11px; overflow-wrap: anywhere; }
 @media (max-width: 700px) {
   .song-card summary .quick-song-actions { grid-area: actions; gap: 2px; }
   .song-card summary .operation-menu-button { width: 32px; height: 44px; }
@@ -666,8 +666,8 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .artist-song-main { display: flex; min-width: 0; gap: 6px; align-items: baseline; }
 .artist-song-number { color: var(--muted); font-size: 10px; flex: none; }
 .artist-song-title { min-width: 0; padding: 0; text-align: left; overflow-wrap: anywhere; font-size: 13px; font-weight: 600; color: var(--green-950); }
-.artist-song-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; grid-column: 1; font-size: 11px; color: var(--green-800); }
-.artist-song-controls { grid-column: 2; grid-row: 1 / 3; }
+.artist-song-meta { display: flex; justify-content: center; align-items: center; gap: 4px; font-size: 11px; color: var(--green-800); white-space: nowrap; }
+.artist-song-controls { grid-column: 2; display: flex; flex-direction: column; align-items: center; gap: 3px; }
 .artist-song-controls .quick-song-actions { gap: 2px; }
 .artist-song-controls .operation-menu-button { width: 27px; height: 32px; }
 .artist-song-controls .wiki-link { padding: 0 9px; }

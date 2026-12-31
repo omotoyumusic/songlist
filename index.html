@@ -12,11 +12,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=wiki-column-20">
+  <link rel="stylesheet" href="styles.css?v=theme-22">
   <script src="config.js"></script>
   <script defer src="songlist-core.js?v=wiki-key-16"></script>
   <script defer src="songlist-practice.js?v=20261024-history-time-1"></script>
-  <script defer src="app.js?v=auth-confirm-21"></script>
+  <script defer src="app.js?v=theme-22"></script>
 </head>
 <body>
   <header class="topbar">
@@ -279,8 +279,16 @@
   </dialog>
 
   <dialog id="account-settings-dialog" class="modal">
+    <form id="theme-form">
+      <div class="modal-heading"><h2>アカウント設定</h2><button class="icon-button" type="button" data-close="account-settings-dialog" aria-label="閉じる">×</button></div>
+      <h3>メインカラー</h3>
+      <p class="auth-description">ソングリストと閲覧用リストの配色をカスタマイズできます。</p>
+      <label class="field"><span>好きなカラー</span><input id="main-color" type="color" value="#24804b"></label>
+      <div id="theme-error" class="form-error hidden" role="alert"></div>
+      <div class="modal-actions"><button id="theme-reset" class="button button-outline" type="button">標準の緑に戻す</button><button id="theme-save" class="button button-green" type="submit">カラーを保存</button></div>
+    </form>
     <form id="password-form">
-      <div class="modal-heading"><div><p class="eyebrow">ACCOUNT</p><h2>アカウント設定</h2></div><button class="icon-button" type="button" data-close="account-settings-dialog" aria-label="閉じる">×</button></div>
+      <h3>パスワードを変更</h3>
       <p class="auth-description">パスワードを変更できます。変更後も現在のアカウントでログインしたままです。</p>
       <label class="field"><span>新しいパスワード</span><input id="new-password" type="password" required minlength="6" autocomplete="new-password" placeholder="6文字以上"></label>
       <label class="field settings-field"><span>新しいパスワード（確認）</span><input id="confirm-password" type="password" required minlength="6" autocomplete="new-password"></label>

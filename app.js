@@ -163,6 +163,56 @@
     return String(metadata.full_name || metadata.name || 'ユーザー').trim();
   }
 
+  const defaultMainColor = '#24804b';
+  function normalizeMainColor(value) {
+    return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : defaultMainColor;
+  }
+
+  function applyMainColor(value) {
+    const color = normalizeMainColor(value);
+    const channels = color.slice(1).match(/../g).map(part => parseInt(part, 16) / 255);
+    const [r, g, b] = channels;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    const delta = max - min, lightness = (max + min) / 2;
+    let hue = 145;
+    if (delta) {
+      if (max === r) hue = 60 * ((g - b) / delta);
+      else if (max === g) hue = 60 * (2 + (b - r) / delta);
+      else hue = 60 * (4 + (r - g) / delta);
+    }
+    const saturation = delta ? delta / (1 - Math.abs(2 * lightness - 1)) : 0;
+    const root = document.documentElement;
+    root.style.setProperty('--theme-hue-shift', String(color === defaultMainColor ? 0 : hue - 145));
+    root.style.setProperty('--theme-saturation', String(color === defaultMainColor ? 1 : saturation / .56));
+    const accent = color === defaultMainColor ? color : 'hsl(' + hue + ' ' + Math.min(85, saturation * 100) + '% ' + Math.max(22, Math.min(39, lightness * 100)) + '%)';
+    root.style.setProperty('--theme-main', accent);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
+  }
+
+  function accountMainColor() {
+    return normalizeMainColor(sharedListMode ? sharedListRecord?.main_color : user?.user_metadata?.main_color);
+  }
+
+  async function saveMainColor(event) {
+    event.preventDefault();
+    if (!personalView() || !supabase) return;
+    const accountId = user.id;
+    const color = normalizeMainColor($('#main-color').value);
+    const button = $('#theme-save');
+    button.disabled = true;
+    $('#theme-error').classList.add('hidden');
+    try {
+      const { data, error } = await supabase.auth.updateUser({ data: { main_color: color } });
+      if (error || !data?.user) throw error || new Error('Missing user');
+      if (user?.id !== accountId) return;
+      user = data.user;
+      applyMainColor(accountMainColor());
+      announce('メインカラーを保存しました。');
+    } catch (_) {
+      if (user?.id === accountId) showError($('#theme-error'), 'カラーを保存できませんでした。再度お試しください。');
+    } finally { button.disabled = false; }
+  }
+
   function personalView() {
     return Boolean(user && !sharedListMode);
   }
@@ -558,6 +608,7 @@
   }
 
   function updateAccessUi() {
+    applyMainColor(accountMainColor());
     const canShowApp = Boolean(user || sharedListMode);
     if (!user) document.querySelectorAll('dialog[open]').forEach((d) => d.close());
     $('#review-open-button').classList.toggle('hidden', !canShowApp);
@@ -600,7 +651,10 @@
         }
         if (bootstrapping || sharedListMode) return;
         const nextUser = session?.user || null;
-        if (user?.id === nextUser?.id) { if (nextUser) user = nextUser; return; }
+        if (user?.id === nextUser?.id) {
+          if (nextUser) { user = nextUser; applyMainColor(accountMainColor()); }
+          return;
+        }
         ++loadGeneration; activeListLoad = null; openMobileSongs.clear();
         user = nextUser;
         songs = []; baseSongs = []; dirty = false; pendingDrafts = []; conflictState = null;
@@ -664,7 +718,7 @@
     const timeout = window.setTimeout(() => controller.abort(),20000);
     let response;
     try {
-      response = await fetch(config.supabaseUrl.replace(/\/+$/u,'') + '/rest/v1/rpc/get_public_song_list', {
+      response = await fetch(config.supabaseUrl.replace(/\/+$/u,'') + '/rest/v1/rpc/get_public_song_list_with_theme', {
         method:'POST', headers, body:JSON.stringify({p_share_id:shareId}),
         credentials:'omit', cache:'no-store', signal:controller.signal
       });
@@ -700,6 +754,7 @@
         const data = await loadSharedList();
         if (!isCurrent()) return;
         sharedListRecord = data;
+        applyMainColor(accountMainColor());
         songs = data.songs.map(normalizeSong);
       } else {
         const { data, error } = await supabase.rpc('get_my_song_list');
@@ -1327,6 +1382,8 @@
     $('#auth-button').addEventListener('click', () => { window.location.href = window.location.pathname; });
     $('#logout-button').addEventListener('click', signOut);
     $('#account-settings-button').addEventListener('click', () => {
+      $('#main-color').value = accountMainColor();
+      $('#theme-error').classList.add('hidden');
       $('#password-form').reset();
       $('#password-error').classList.add('hidden');
       $('#password-message').classList.add('hidden');
@@ -1336,6 +1393,8 @@
     $('#edit-display-name-button').addEventListener('click', openProfileDialog);
     $('#profile-form').addEventListener('submit', saveProfile);
     $('#password-form').addEventListener('submit', changePassword);
+    $('#theme-form').addEventListener('submit', saveMainColor);
+    $('#theme-reset').addEventListener('click', () => { $('#main-color').value = defaultMainColor; });
     $('#delete-account-button').addEventListener('click', deleteAccount);
     $('#auth-form').addEventListener('submit', (event) => authSubmit(event));
     $('#auth-mode-toggle').addEventListener('click', () => setAuthMode(authMode === 'signup' ? 'login' : 'signup'));

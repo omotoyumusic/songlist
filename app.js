@@ -260,8 +260,7 @@
       choice('configured', configured, '設定キー') + choice('original', original, '原曲キー') + '</div>';
   }
 
-  function wikiLink(song) {
-    const ownerIcon = personalView();
+  function wikiLink(song, ownerIcon = personalView()) {
     const url = wikiDestination(song);
     const id = escapeHtml(song.id);
     const icon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.8 1.8M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.8-1.8"/></svg>';
@@ -412,7 +411,7 @@
       '<td class="song-number">' + (index + 1) + '</td><td><div class="artist-cell"><div class="artist-main"><div class="artist-info"><div class="cell-scroll"><span class="artist-name" title="' + escapeHtml(song.artist) + '">' + escapeHtml(song.artist) + hiddenMark + '</span></div>' + artistReading + '</div>' + artistAddButton + '</div></div></td>' +
       '<td><div class="song-cell"><div class="cell-scroll"><button class="song-name song-title-search" type="button" data-action="search-menu" data-id="' + escapeHtml(song.id) + '" aria-haspopup="dialog" aria-controls="search-dialog" aria-label="' + escapeHtml(song.artist + ' ' + song.title + 'の検索先を選ぶ') + '">' + escapeHtml(song.title) + '</button></div>' + songReading + tagMarkup(song) + '</div></td>' +
       '<td class="key-column-cell"><div class="key-stack"><div class="key-cell">' + quickKey + '</div>' + (personalView() ? presetSwitcher(song) : '') + '</div></td>' +
-      (personalView() ? '' : '<td class="search-cell wiki-cell">' + wikiLink(song) + '</td>') + searchCell +
+      '<td class="search-cell wiki-cell">' + wikiLink(song, false) + '</td>' + searchCell +
       '<td class="last-cell"><div class="cell-scroll date-scroll"><span class="date-cell ' + (song.lastSung ? 'date-recorded' : 'date-empty') + '">' + escapeHtml(formatDate(song.lastSung)) + '</span>' + (personalView() ? '<button class="history-link" type="button" data-action="history" data-id="' + escapeHtml(song.id) + '">履歴 ' + Practice.get(song).history.length + '回</button>' : (Number.isInteger(song.singingCount) ? '<span class="public-singing-count">歌唱履歴' + song.singingCount + '回</span>' : '')) + '</div></td>' +
       notesCell + actionCell + '</tr>';
   }
@@ -496,8 +495,8 @@
       updateDataUi();
       return;
     }
-    const wikiCol = canEdit ? '' : '<col class="wiki">';
-    const wikiHead = canEdit ? '' : '<th class="search-heading wiki-heading" scope="col" title="ChordWikiを開いてURLをコピー"><span class="fit-heading">Wiki</span></th>';
+    const wikiCol = '<col class="wiki">';
+    const wikiHead = '<th class="search-heading wiki-heading" scope="col" title="設定キーのChordWikiを開いてURLをコピー"><span class="fit-heading">Wiki</span></th>';
     const actionHead = canEdit ? '<th class="actions-heading" scope="col"><span class="fit-heading">操作</span></th>' : '';
     const actionCol = canEdit ? '<col class="actions">' : '';
     const notesHead = canEdit ? '<th scope="col">備考</th>' : '';
@@ -2172,6 +2171,16 @@
     ];
     if (table.classList.contains('owner-list')) widths.push(['actions', measure('.quick-song-actions, .actions-heading .fit-heading')]);
     widths.forEach(([name, width]) => table.style.setProperty('--' + name + '-column-width', width + 'px'));
+    if (table.classList.contains('owner-list')) {
+      const fixed = Object.fromEntries(widths);
+      const number = parseFloat(table.style.getPropertyValue('--number-column-width'));
+      const previousFlexible = Math.max(0, table.parentElement.clientWidth - number - fixed.key - fixed.search - fixed.last - fixed.actions);
+      const notes = Math.max(0, previousFlexible * .25 - fixed.search);
+      const remaining = Math.max(0, previousFlexible - fixed.search - notes);
+      table.querySelector('col.artist').style.width = (remaining * 32 / 75) + 'px';
+      table.querySelector('col.title').style.width = (remaining * 43 / 75) + 'px';
+      table.querySelector('col.notes').style.width = notes + 'px';
+    }
     scheduleKanaLayout();
   }
 
@@ -2613,7 +2622,7 @@
     });
     window.addEventListener('scroll',scheduleKanaLayout,{passive:true});
     $('#song-list').addEventListener('scroll',scheduleKanaLayout,{passive:true});
-    window.addEventListener('resize',scheduleKanaLayout,{passive:true});
+    window.addEventListener('resize',() => { fitTableColumns(); scheduleKanaLayout(); },{passive:true});
     mobileLayout.addEventListener('change',() => render());
     window.visualViewport?.addEventListener('resize',scheduleKanaLayout,{passive:true});
     window.visualViewport?.addEventListener('scroll',scheduleKanaLayout,{passive:true});

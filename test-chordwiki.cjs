@@ -95,6 +95,8 @@ const evt={preventDefault(){}};
     assert.ok(!elements['#wiki-dialog'].open);
   };
   await checkOwnerLink(plain);
+  assert.match(api.songRow(api.current()), /<\/td><td class="search-cell wiki-cell"><a class="search-menu-button wiki-link" data-wiki-link="1" href="https:\/\/ja\.chordwiki\.org\/wiki\/%E6%9B%B2"[^>]*>Wiki<\/a><\/td><td class="search-cell">/);
+  assert.match(api.songRow(song), /<td class="search-cell wiki-cell"><button [^>]*disabled[^>]*>Wiki<\/button>/);
   clipboard.length=0;
   console.log('PASS Owner settings, validation, saved icon opens and copies on desktop and mobile');
   api.share(true);

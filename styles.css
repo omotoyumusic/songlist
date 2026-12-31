@@ -428,9 +428,12 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .operation-items [data-action="delete"] { color: #a34136; border-color: #eccac5; background: #fff8f6; }
 @media (min-width: 701px) {
   .song-table { --key-column-width: 230px; --search-column-width: 48px; --last-column-width: 82px; --actions-column-width: 116px; --fixed-columns-width: calc(var(--number-column-width, 36px) + var(--key-column-width) + 2 * var(--search-column-width) + var(--last-column-width)); }
-  .song-table.owner-list { --key-column-width: 320px; --fixed-columns-width: calc(var(--number-column-width, 36px) + var(--key-column-width) + var(--search-column-width) + var(--last-column-width) + var(--actions-column-width)); }
+  .song-table.owner-list {
+    --key-column-width: 320px;
+    --fixed-columns-width: calc(var(--number-column-width, 36px) + var(--key-column-width) + 2 * var(--search-column-width) + var(--last-column-width) + var(--actions-column-width));
+  }
   .song-table:is(.owner-list, .authenticated-list, .public-list) col.key { width: var(--key-column-width); }
-  .song-table.public-list col.wiki,
+  .song-table:is(.owner-list, .public-list) col.wiki,
   .song-table:is(.owner-list, .authenticated-list, .public-list) col.search { width: var(--search-column-width); }
   .song-table:is(.owner-list, .authenticated-list, .public-list) col.last { width: var(--last-column-width); }
   .song-table.owner-list col.actions { width: var(--actions-column-width); }

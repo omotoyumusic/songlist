@@ -650,3 +650,34 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 #theme-form h3, #password-form h3 { margin: 0 0 12px; color: var(--green-900); font-size: 15px; }
 #password-form { border-top: 1px solid var(--line); }
 #main-color { width: 100%; min-height: 48px; padding: 5px; cursor: pointer; }
+
+#display-mode-toggle[aria-pressed="true"] { color: var(--green-800); border-color: var(--green-500); background: var(--green-100); }
+#artist-view { padding: 12px 18px 20px; }
+.artist-view-tools { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 12px; }
+.artist-groups { columns: 4 245px; column-gap: 12px; }
+.artist-group { display: inline-block; width: 100%; margin: 0 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); break-inside: avoid; overflow: hidden; vertical-align: top; }
+.artist-group summary { list-style: none; display: flex; align-items: center; gap: 8px; padding: 12px 13px; background: var(--green-50); cursor: pointer; color: var(--green-950); }
+.artist-group summary::-webkit-details-marker { display: none; }
+.artist-group summary strong { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
+.artist-group summary::after { content: '+'; font-size: 18px; line-height: 1; color: var(--green-800); }
+.artist-group[open] summary::after { content: '−'; }
+.artist-group-count { color: var(--muted); font-size: 11px; white-space: nowrap; }
+.artist-song { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; padding: 8px 10px; border-top: 1px solid var(--line); align-items: center; }
+.artist-song-main { display: flex; min-width: 0; gap: 6px; align-items: baseline; }
+.artist-song-number { color: var(--muted); font-size: 10px; flex: none; }
+.artist-song-title { min-width: 0; padding: 0; text-align: left; overflow-wrap: anywhere; font-size: 13px; font-weight: 600; color: var(--green-950); }
+.artist-song-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; grid-column: 1; font-size: 11px; color: var(--green-800); }
+.artist-song-meta .song-tags { display: inline-flex; }
+.artist-song-controls { grid-column: 2; grid-row: 1 / 3; }
+.artist-song-controls .quick-song-actions { gap: 2px; }
+.artist-song-controls .operation-menu-button { width: 27px; height: 32px; }
+.artist-song-controls .wiki-link { padding: 0 9px; }
+@media (max-width: 700px) {
+  .overview:has(#display-mode-toggle) { flex-wrap: wrap; }
+  .overview-share { flex-wrap: wrap; }
+  #display-mode-toggle { min-height: 36px; }
+  #artist-view { padding: 8px 10px 12px; }
+  .artist-groups { columns: 1; }
+  .artist-group summary { min-height: 44px; }
+  .artist-song-controls .operation-menu-button, .artist-song-controls .wiki-link { min-height: 44px; }
+}

@@ -12,11 +12,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=theme-22">
+  <link rel="stylesheet" href="styles.css?v=artist-view-23">
   <script src="config.js"></script>
   <script defer src="songlist-core.js?v=wiki-key-16"></script>
   <script defer src="songlist-practice.js?v=20261024-history-time-1"></script>
-  <script defer src="app.js?v=theme-22"></script>
+  <script defer src="app.js?v=artist-view-23"></script>
 </head>
 <body>
   <header class="topbar">
@@ -72,6 +72,7 @@
         <span class="stat-caption">SONGS</span>
       </div>
       <div class="overview-share">
+        <button id="display-mode-toggle" class="button button-outline" type="button" aria-pressed="false">表示モード切り替え</button>
       <span id="sharing-status" class="share-caption">共有停止中</span>
         <button id="share-button" class="button button-share" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span>共有設定</span></button>
       </div>
@@ -122,6 +123,10 @@
       </div>
       <div id="song-list" class="table-wrap"><div class="loading-state"><span class="loader"></span>リストを準備しています</div></div>
       <div id="mobile-song-list" class="mobile-song-list"></div>
+      <div id="artist-view" class="hidden">
+        <div class="artist-view-tools"><button id="artist-view-expand" class="button button-outline" type="button">すべて開く</button><button id="artist-view-collapse" class="button button-outline" type="button">すべて閉じる</button></div>
+        <div id="artist-groups" class="artist-groups"></div>
+      </div>
       <p id="list-progress" class="list-progress" role="status" aria-live="polite"></p>
       <div id="empty-state" class="empty-state hidden"><div class="empty-music" aria-hidden="true">♪</div><strong id="empty-title">曲が見つかりませんでした</strong><p id="empty-description">検索キーワードや絞り込み条件を変えてみてください。</p><button id="empty-add" class="button button-green hidden" type="button">最初の曲を追加</button><button id="empty-clear" class="button button-outline hidden" type="button">検索をクリア</button></div>
     </section>

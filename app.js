@@ -53,6 +53,8 @@
   let sharedListMode = false;
   let sharedListRecord = null;
   let authMode = 'signup';
+  let artistView = false;
+  const collapsedArtists = new Set();
   let sessionRevision = 0, sessionShareId = '', sessionSelected = new Set(), sessionBusy = false;
 
   function escapeHtml(value) {
@@ -470,7 +472,30 @@
       notesCell + actionCell + '</tr>';
   }
 
+  function artistGroupsMarkup(list, firstIndex = 0) {
+    const groups = new Map();
+    list.forEach((song, index) => {
+      if (!groups.has(song.artist)) groups.set(song.artist, []);
+      groups.get(song.artist).push({ song, number: firstIndex + index + 1 });
+    });
+    return [...groups].map(([artist, entries]) => {
+      const rows = entries.map(({ song, number }) => {
+        const id = escapeHtml(song.id);
+        const title = escapeHtml(song.title);
+        const key = sungKey(song);
+        const controls = personalView() ? quickSongActions(song) : wikiLink(song, false);
+        return '<div class="artist-song" data-song-id="' + id + '" data-kana-group="' + kanaGroup(song) + '">' +
+          '<div class="artist-song-main"><span class="artist-song-number">' + number + '</span><button class="song-title-search artist-song-title" type="button" data-action="search-menu" data-id="' + id + '" aria-haspopup="dialog">' + title + '</button>' +
+          (!song.visible ? '<span class="hidden-pill">非表示</span>' : '') + '</div>' +
+          '<div class="artist-song-meta"><span class="key-chip">(' + signed(song.transpose) + ')</span><span>' + escapeHtml(key || '—') + '</span>' + tagMarkup(song) + '</div>' +
+          '<div class="artist-song-controls">' + controls + '</div></div>';
+      }).join('');
+      return '<details class="artist-group" data-artist="' + escapeHtml(artist) + '"' + (collapsedArtists.has(artist) ? '' : ' open') + '><summary><strong>' + escapeHtml(artist) + '</strong><span class="artist-group-count">' + entries.length + '曲</span></summary><div class="artist-song-list">' + rows + '</div></details>';
+    }).join('');
+  }
+
   function captureListPosition() {
+    if (artistView) return null;
     const table = $('#song-list');
     const mobile = mobileLayout.matches;
     const rows = mobile ? $('#mobile-song-list').children : table.querySelectorAll('tbody tr');
@@ -504,10 +529,18 @@
 
   function render() {
     const scope = sharedListMode ? 'share:' + new URLSearchParams(window.location.search).get('list') : 'user:' + (user?.id || '');
-    const filter = JSON.stringify([$('#search-input').value, $('#artist-filter').value, $('#practice-filter').value, $('#tag-filter').value, $('#sort-mode').value, $('#show-hidden').checked, mobileLayout.matches]);
+    const filter = JSON.stringify([$('#search-input').value, $('#artist-filter').value, $('#practice-filter').value, $('#tag-filter').value, $('#sort-mode').value, $('#show-hidden').checked, mobileLayout.matches, artistView]);
     const position = renderedListScope === scope && renderedListFilter === filter ? captureListPosition() : null;
     renderedListFilter = filter;
     updateSessionQueue();
+    if (renderedListScope !== scope) {
+      collapsedArtists.clear();
+      try { artistView = window.localStorage.getItem('songlist-display:' + scope) === 'artist'; } catch (_) { artistView = false; }
+    }
+    $('#display-mode-toggle').setAttribute('aria-pressed', String(artistView));
+    $('#artist-view').classList.toggle('hidden', !artistView);
+    $('#song-list').classList.toggle('hidden', artistView);
+    $('#mobile-song-list').classList.toggle('hidden', artistView);
     const generation = ++listRenderGeneration;
     incrementalList = null;
     updateArtistOptions();
@@ -545,6 +578,8 @@
     if (!list.length) {
       $('#song-list').innerHTML = '';
       $('#mobile-song-list').innerHTML = '';
+      $('#artist-groups').innerHTML = '';
+      $('#artist-view').classList.add('hidden');
       $('#list-progress').textContent = '';
       updateDataUi();
       return;
@@ -558,6 +593,17 @@
     const listType = canEdit ? ' owner-list' : ' public-list';
     const rowNumber = searchRowNumber($('#search-input').value);
     const firstIndex = rowNumber === null ? 0 : rowNumber - 1;
+    if (artistView) {
+      $('#song-list').replaceChildren();
+      $('#mobile-song-list').replaceChildren();
+      $('#artist-groups').innerHTML = artistGroupsMarkup(list, firstIndex);
+      pageLimit = list.length;
+      $('#list-progress').textContent = '';
+      updateDataUi();
+      scheduleKanaLayout();
+      return;
+    }
+    $('#artist-groups').replaceChildren();
     const numberDigits = String(firstIndex + list.length).length;
     const numberWidth = Math.max(30, numberDigits * 8 + 12);
     const anchorIndex = position?.id ? list.findIndex(song => song.id === position.id) : -1;
@@ -627,7 +673,9 @@
     $('#logout-button').classList.toggle('hidden', !personalView());
     $('#account-settings-button').classList.toggle('hidden', !personalView());
     $('#hidden-filter-wrap').classList.toggle('hidden', !personalView());
-    $('.overview-share').classList.toggle('hidden', !personalView());
+    $('.overview-share').classList.toggle('hidden', !canShowApp);
+    $('#share-button').classList.toggle('hidden', !personalView());
+    $('#sharing-status').classList.toggle('hidden', !personalView());
     updateListTitle();
     if (!user && !sharedListMode) setSyncState('ログインしてください', '');
     render();
@@ -1413,6 +1461,30 @@
     });
     $('#import-form').addEventListener('submit', processImport);
     $('#share-button').addEventListener('click', handleShare);
+    $('#display-mode-toggle').addEventListener('click', () => {
+      artistView = !artistView;
+      try { window.localStorage.setItem('songlist-display:' + renderedListScope, artistView ? 'artist' : 'table'); } catch (_) {}
+      render();
+    });
+    $('#artist-groups').addEventListener('click', handleListAction);
+    $('#artist-groups').addEventListener('change', switchListPreset);
+    $('#artist-groups').addEventListener('toggle', event => {
+      const group = event.target;
+      if (!group.matches('details.artist-group')) return;
+      if (group.open) collapsedArtists.delete(group.dataset.artist);
+      else collapsedArtists.add(group.dataset.artist);
+      scheduleKanaLayout();
+    }, true);
+    for (const [id, open] of [['artist-view-expand', true], ['artist-view-collapse', false]]) {
+      $('#' + id).addEventListener('click', () => {
+        $('#artist-groups').querySelectorAll('details.artist-group').forEach(group => {
+          group.open = open;
+          if (open) collapsedArtists.delete(group.dataset.artist);
+          else collapsedArtists.add(group.dataset.artist);
+        });
+        scheduleKanaLayout();
+      });
+    }
     $('#random-song-button').addEventListener('click', () => {
       randomSongId = '';
       drawRandomSong();
@@ -2546,7 +2618,7 @@
     const nav = $('#kana-index');
     if (!nav) return;
     kanaNavigation.targets = new Map();
-    const alphabetical = ['artist','title'].includes($('#sort-mode').value);
+    const alphabetical = !artistView && ['artist','title'].includes($('#sort-mode').value);
     if (alphabetical) list.forEach((song,index) => {
       const group = kanaGroup(song);
       if (!kanaNavigation.targets.has(group)) kanaNavigation.targets.set(group,{id:song.id,index,song});

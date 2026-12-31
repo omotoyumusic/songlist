@@ -12,11 +12,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=artist-key-25">
+  <link rel="stylesheet" href="styles.css?v=session-auto-26">
   <script src="config.js"></script>
   <script defer src="songlist-core.js?v=wiki-key-16"></script>
   <script defer src="songlist-practice.js?v=20261024-history-time-1"></script>
-  <script defer src="app.js?v=artist-key-25"></script>
+  <script defer src="app.js?v=session-auto-26"></script>
 </head>
 <body>
   <header class="topbar">
@@ -313,14 +313,12 @@
     <div class="dialog-content">
       <div class="modal-heading"><h2 id="session-heading">セッション曲リスト</h2><button class="icon-button" type="button" data-close="session-dialog" aria-label="閉じる">×</button></div>
       <label class="field"><span>リスト名</span><input id="session-title" type="text" maxlength="60"></label>
-      <p class="subtle">選んだ曲のアーティスト名・曲名・キーを、URLを知る人に共有します。非表示の曲も選択すると共有されます。</p>
+      <p class="subtle">変更は自動保存され、閲覧用リストからセッション曲リストを開いた人に表示されます。非表示の曲も選択すると共有されます。</p>
       <p id="session-notice" role="status"></p>
       <p id="session-count" role="status"></p>
       <ol id="session-order" class="session-songs"></ol>
       <p class="subtle">曲一覧で「⚙️ 設定」から「セッションに追加」を選べます。</p>
       <p id="session-error" class="form-error hidden" role="alert"></p>
-      <label class="field settings-field"><span>共有URL</span><input id="session-url" type="url" readonly></label>
-      <div class="modal-actions"><button id="session-stop" class="button button-outline" type="button">共有を停止</button><button id="session-copy" class="button button-outline" type="button">URLをコピー</button><button id="session-save" class="button button-green" type="button">保存して共有</button></div>
     </div>
   </dialog>
   <dialog id="share-dialog" class="modal" aria-labelledby="share-heading"><div class="dialog-content"><div class="modal-heading"><h2 id="share-heading">閲覧用リンクの共有設定</h2><button class="icon-button" type="button" data-close="share-dialog" aria-label="閉じる">×</button></div><p id="share-state" class="share-state"></p><p id="share-description"></p><label class="field"><span>共有する表示名</span><input id="share-name" type="text" maxlength="60" autocomplete="nickname"></label><label class="field settings-field"><span>閲覧用URL</span><input id="share-url" type="url" readonly aria-label="閲覧用URL"></label><p id="share-error" class="form-error hidden" role="alert"></p><div class="share-dialog-actions"><button id="share-enable" data-share-action class="button button-green" type="button">共有を開始してURLをコピー</button><button id="share-stop" data-share-action class="button button-outline" type="button">共有を停止</button><button id="share-rotate" data-share-action class="button button-outline" type="button">URLを再発行</button></div><p class="subtle">停止すると現在のリンクで閲覧できなくなります。再発行すると以前のURLは無効になります。</p></div></dialog>

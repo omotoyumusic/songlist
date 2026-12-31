@@ -1497,9 +1497,7 @@
     $('#session-open-button').addEventListener('click', () => openSession());
     $('#session-pending').addEventListener('click', () => openSession());
     $('#session-order').addEventListener('click', editSessionOrder);
-    $('#session-save').addEventListener('click', saveSession);
-    $('#session-copy').addEventListener('click', copySession);
-    $('#session-stop').addEventListener('click', stopSession);
+    $('#session-title').addEventListener('change', () => { void saveSession(); });
     $('#search-input').addEventListener('input', () => { pageLimit = 100; render(); });
     $('#sort-mode').addEventListener('change', () => { pageLimit = 100; render(); });
     $('#show-hidden').addEventListener('change', render);
@@ -1870,13 +1868,26 @@
     updateSessionQueue();
   }
 
-  function queueSessionSong(song) {
-    if (sessionBusy) return announce('セッションの読み込み・保存が終わってからお試しください。');
-    const remove = queuedSongs.has(song.id);
-    if (remove) queuedSongs.delete(song.id);
-    else queuedSongs.add(song.id);
-    syncSessionQueue();
-    announce('「' + song.title + '」' + (remove ? 'の選択を取り消しました。' : 'を選択しました。選曲を確認して保存してください。'));
+  async function queueSessionSong(song) {
+    if (!personalView() || loadState !== 'ready' || sessionBusy) return;
+    sessionBusy = true;
+    const owner = user.id;
+    try {
+      const { data, error } = await supabase.rpc('get_my_session');
+      if (error) throw error;
+      if (user?.id !== owner) return;
+      const ids = [...new Set([...(data?.song_ids || []), song.id])];
+      if (ids.length === (data?.song_ids || []).length && data?.enabled) return announce('この曲はセッションリストに登録済みです。');
+      const result = await supabase.rpc('save_my_session', { p_title: data?.title || 'セッション曲リスト', p_song_ids: ids, p_expected_revision: data?.revision || 0 });
+      if (result.error) throw result.error;
+      if (user?.id !== owner) return;
+      if (!result.data?.ok) return announce('別の端末で更新されました。もう一度お試しください。');
+      queuedSongs.delete(song.id);
+      syncSessionQueue();
+      announce('セッションリストに追加しました。');
+    } catch (_) {
+      announce('追加できませんでした。通信状態を確認してもう一度お試しください。');
+    } finally { sessionBusy = false; }
   }
 
   function renderSessionOrder() {
@@ -1922,95 +1933,68 @@
       else if (target.bottom > bounds.bottom) order.scrollTop += target.bottom - bounds.bottom;
       row.querySelector('[data-order="' + action + '"]').focus({preventScroll:true});
     }
-    $('#session-notice').textContent = '変更を反映するには「保存して共有」を押してください。';
+    void saveSession();
   }
 
   async function openSession() {
     if (!personalView() || loadState !== 'ready' || sessionBusy) return;
     sessionBusy = true;
     const owner = user.id;
+    let loaded = false;
     try {
       const { data, error } = await supabase.rpc('get_my_session');
       if (error) throw error;
       if (user?.id !== owner || !personalView()) return;
+      loaded = true;
       sessionRevision = data?.revision || 0;
       sessionShareId = data?.share_id || '';
       const available = new Set(songs.map((song) => song.id));
       sessionSelected = new Set((data?.song_ids || []).filter((id) => available.has(id)));
-      const previousSize = sessionSelected.size;
       for (const id of queuedSongs) if (available.has(id)) sessionSelected.add(id);
-      const added = sessionSelected.size - previousSize;
-      $('#session-notice').textContent = added ? added + '曲を末尾に追加しました。「保存して共有」で反映します。'
-        : queuedSongs.size ? '選んだ曲はすでに登録されています。' : '';
+      $('#session-notice').textContent = '変更は自動的に反映されます。';
       renderSessionOrder();
       $('#session-title').value = data?.title || 'セッション曲リスト';
-      $('#session-url').value = sessionShareId && data?.enabled ? sessionUrl(sessionShareId) : '';
-      $('#session-stop').disabled = !data?.enabled;
+
       $('#session-error').classList.add('hidden');
       $('#session-dialog').showModal();
       $('#session-dialog').scrollTop = 0;
       $('#session-order').scrollTop = 0;
     } catch (_) { announce('セッションリストを読み込めませんでした。'); }
     finally { sessionBusy = false; }
+    if (loaded && queuedSongs.size) await saveSession();
   }
 
   async function saveSession() {
     if (!personalView() || loadState !== 'ready' || sessionBusy) return;
-    if (dirty || saving || pendingDrafts.length) return showError($('#session-error'), '曲リストの保存が完了してからお試しください。');
     const title = $('#session-title').value.trim();
     if (!title || title.length > 60) return showError($('#session-error'), 'リスト名を入力してください。');
-    if (!sessionSelected.size) return showError($('#session-error'), '共有する曲を選んでください。');
     sessionBusy = true;
-    $('#session-save').disabled = true;
     $('#session-order').inert = $('#session-title').disabled = true;
+    $('#session-notice').textContent = '保存中…';
     const owner = user.id;
     try {
-      const ids = [...sessionSelected];
-      const { data, error } = await supabase.rpc('save_my_session', {p_title:title,p_song_ids:ids,p_expected_revision:sessionRevision});
+      const { data, error } = await supabase.rpc('save_my_session', {
+        p_title: title, p_song_ids: [...sessionSelected], p_expected_revision: sessionRevision
+      });
       if (error) throw error;
       if (user?.id !== owner) return;
-      if (!data?.ok) return showError($('#session-error'), '別の端末で更新されています。画面を開き直して内容をご確認ください。');
+      if (!data?.ok) throw new Error('conflict');
       sessionRevision = data.revision;
       sessionShareId = data.share_id;
       queuedSongs.clear();
       syncSessionQueue();
-      $('#session-notice').textContent = '演奏順を保存しました。';
-      $('#session-url').value = sessionUrl(sessionShareId);
-      $('#session-stop').disabled = false;
+      $('#session-notice').textContent = '変更を保存しました。閲覧画面を更新すると反映されます。';
       $('#session-error').classList.add('hidden');
-      try { await navigator.clipboard.writeText($('#session-url').value); announce('保存して共有URLをコピーしました。'); }
-      catch (_) { $('#session-url').focus({preventScroll:true}); $('#session-url').select(); announce('保存しました。URLをコピーしてください。'); }
-    } catch (_) { showError($('#session-error'), '保存できませんでした。通信状態を確認して再度お試しください。'); }
-    finally {
+    } catch (error) {
+      if (user?.id !== owner) return;
+      $('#session-notice').textContent = '';
+      showError($('#session-error'), error.message === 'conflict'
+        ? '別の端末で更新されました。画面を閉じて開き直し、もう一度操作してください。'
+        : '保存できませんでした。画面を閉じて開き直し、もう一度操作してください。');
+    } finally {
       sessionBusy = false;
-      $('#session-save').disabled = false;
       $('#session-order').inert = $('#session-title').disabled = false;
     }
-  }
-
-  async function stopSession() {
-    if (!personalView() || !sessionShareId || sessionBusy) return;
-    sessionBusy = true;
-    $('#session-stop').disabled = true;
-    const owner = user.id;
-    try {
-      const {data, error} = await supabase.rpc('stop_my_session', {p_expected_revision:sessionRevision});
-      if (error) throw error;
-      if (user?.id !== owner) return;
-      if (!data?.ok) return showError($('#session-error'), '別の端末で更新されています。画面を開き直して内容をご確認ください。');
-      sessionRevision = data.revision;
-      $('#session-url').value = '';
-      $('#session-error').classList.add('hidden');
-      announce('セッションリストの共有を停止しました。');
-    } catch (_) { showError($('#session-error'), '共有を停止できませんでした。もう一度お試しください。'); }
-    finally { sessionBusy = false; $('#session-stop').disabled = !$('#session-url').value; }
-  }
-
-  async function copySession() {
-    const url = $('#session-url').value;
-    if (!url) return showError($('#session-error'), '先にリストを保存してください。');
-    try { await navigator.clipboard.writeText(url); announce('共有URLをコピーしました。'); }
-    catch (_) { $('#session-url').focus({preventScroll:true}); $('#session-url').select(); announce('URLを選択しました。コピーしてください。'); }
   }
 
   function updateShareDialog() {
@@ -2298,7 +2282,7 @@
     $('#operation-song-name').textContent = song.artist + ' / ' + song.title;
     const visibilityLabel = song.visible ? '閲覧用から非表示にする' : '閲覧用に表示する';
     $('#operation-items').innerHTML = [
-      ['toggle-visible', visibilityLabel], ['sung', '今日歌った'], ['add-session', queuedSongs.has(song.id) ? 'セッション選択を取り消す' : 'セッションに追加'],
+      ['toggle-visible', visibilityLabel], ['sung', '今日歌った'], ['add-session', 'セッションに追加'],
       ['wiki-settings', chordWikiUrl(song.extra?.chordWikiUrl) ? 'ChordWikiのリンクを編集' : 'ChordWikiのリンクを設定'],
       ['edit', '編集'], ['delete', '削除']
     ].map(([action, label]) => actionButton(action, song.id, label, label)).join('');

@@ -332,6 +332,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .search-group h3 { margin: 8px 0; color: #52755d; font-size: 12px; }
 .search-group-links { display: grid; gap: 8px; }
 .card-search-actions .search-group-links { display: flex; flex-wrap: wrap; }
+.card-search-actions .wiki-link { flex-basis: 100%; }
 .work-info-section { margin-top: 20px; padding-top: 16px; border-top: 1px solid #e3eee6; }
 .work-info-section h3 { margin: 0 0 10px; color: #244b32; font-size: 14px; }
 .work-info-section h3 small { display: block; color: #718579; font-size: 11px; font-weight: 400; }

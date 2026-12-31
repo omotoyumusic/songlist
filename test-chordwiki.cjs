@@ -18,7 +18,7 @@ const context = vm.createContext({window,navigator,URL,URLSearchParams,crypto:we
 for (const file of ['songlist-core.js','songlist-practice.js']) vm.runInContext(read(file),context);
 const script = read('app.js').replace('  start();\n})();', `  window.api = {
     chordWikiUrl, songRow, songCard, openWikiSettings, saveWikiLink, copyWikiLink, csvCell, csvToSongs,
-    switchListPreset, refreshWikiPreview, filteredSongs, sungKey, openOperationMenu, handleListAction,
+    switchListPreset, refreshWikiPreview, filteredSongs, sungKey, openOperationMenu, handleListAction, searchLinks,
     init(list) {
       songs=list; user={id:'owner'}; loadState='ready'; render=()=>{}; announce=()=>{}; updateDataUi=()=>{};
       drafts={ write(){},remove(){} }; persistSongs=async()=>true;
@@ -150,6 +150,23 @@ const evt={preventDefault(){}};
   await choose('low');
   const shifted=base+'wiki.cgi?c=view&t='+encodeURIComponent('えりあし')+'&key=-5&symbol=';
   assert.equal(api.sungKey(api.current()),'F#');
+  for (const shared of [false,true]) {
+    api.share(shared);
+    for (const render of [api.searchLinks,api.songCard]) {
+      const html=render(api.current());
+      const group=html.split('<h3>歌詞・コード</h3>')[1].split('</section>')[0];
+      assert.ok(group.startsWith('<div class="search-group-links"><a class="button button-outline wiki-link" data-wiki-link="1" href="'+shifted.replaceAll('&','&amp;')+'" target="_blank" rel="noopener noreferrer"'));
+      assert.match(group,/>ChordWiki直リンク ↗<\/a><a [^>]*href="https:\/\/www\.google\.com\/search\?q=[^"]*Chordwiki"[^>]*>Chordwiki ↗<\/a>/);
+      assert.equal(group.match(/data-wiki-link=/g).length,1);
+      for (const unset of [song,{...song,extra:{chordWikiUrl:'https://example.org/wiki/Test'}}]) {
+        const missing=render(unset).split('<h3>歌詞・コード</h3>')[1].split('</section>')[0];
+        assert.match(missing,/<button [^>]*disabled[^>]*>ChordWiki直リンク（未設定）<\/button><a [^>]*>Chordwiki ↗<\/a>/);
+        assert.doesNotMatch(missing,/data-wiki-link|wiki-settings|example\.org/);
+      }
+    }
+  }
+  api.share(false);
+  console.log('PASS Direct link above Chordwiki search in both lists and mobile cards, with disabled fallback');
   await api.copyWikiLink(activation(preview));
   assert.equal(preview.href,shifted); assert.equal(clipboard.at(-1),shifted);
   assert.equal(elements['#wiki-url'].value,original);
@@ -173,6 +190,7 @@ const evt={preventDefault(){}};
   await choose('normal');
   assert.equal(api.current().transpose,-12);
   assert.equal(api.current().extra.chordWikiUrl,original);
+  assert.ok(api.searchLinks(api.current()).includes('data-wiki-link="1" href="'+original+'"'));
   await api.copyWikiLink(click);
   assert.equal(link.href,original); assert.equal(clipboard.at(-1),original);
   console.log('PASS Preset changes update desktop, mobile, edited preview and clipboard, keeping hidden songs private');

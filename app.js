@@ -37,7 +37,11 @@
   let pageLimit = 100;
   let incrementalList = null;
   let listRenderGeneration = 0;
-  let recoveryMode = new URLSearchParams(window.location.hash.slice(1)).get('type') === 'recovery';
+  const authReturnParams = new URLSearchParams(window.location.hash.slice(1));
+  const authQueryParams = new URLSearchParams(window.location.search);
+  let recoveryMode = authReturnParams.get('type') === 'recovery';
+  const confirmationReturn = authQueryParams.get('auth') === 'confirmed' || authReturnParams.get('type') === 'signup';
+  const authLinkError = authReturnParams.get('error_code') || authQueryParams.get('error_code') || authReturnParams.get('error') || authQueryParams.get('error');
   let authBusy = false;
   let mailCooldown = 0;
   let loadGeneration = 0;
@@ -613,10 +617,19 @@
       if (result.error) throw result.error;
       user = (startupSession === undefined ? result.data.session : startupSession)?.user || null;
       updateAccessUi();
+      if (!user && !recoveryMode && (confirmationReturn || authLinkError)) {
+        setAuthMode('login');
+        showError($('#auth-error'), authLinkError
+          ? '確認リンクが無効または期限切れです。メールアドレスを入力し、確認メールを再送して最新のメールを開いてください。'
+          : 'メールの確認後は、登録したメールアドレスとパスワードでログインしてください。確認が未完了の場合は確認メールを再送してください。');
+      }
     } catch (error) {
       bootstrapping = false;
       console.error('Auth initialization failed', error);
-      showError($('#auth-error'), '接続できません。通信状態を確認してページを再読み込みしてください。');
+      if (!recoveryMode && (confirmationReturn || authLinkError)) {
+        setAuthMode('login');
+        showError($('#auth-error'), '確認リンクを処理できませんでした。ログインをお試しいただき、確認が未完了の場合は最新の確認メールを開いてください。');
+      } else showError($('#auth-error'), '接続できません。通信状態を確認してページを再読み込みしてください。');
       setSyncState('接続できません', 'warn');
     }
   }
@@ -915,6 +928,12 @@
     $('#auth-message').classList.add('hidden');
   }
 
+  function accountMailRedirect(kind) {
+    const url = new URL(window.location.pathname, window.location.origin);
+    if (kind === 'signup') url.searchParams.set('auth', 'confirmed');
+    return url.toString();
+  }
+
   async function authSubmit(event, signUp) {
     event.preventDefault();
     signUp = signUp === undefined ? authMode === 'signup' : signUp;
@@ -931,13 +950,15 @@
     authBusy = true; $('#auth-submit-button').disabled = true;
     try {
     const result = signUp
-      ? await supabase.auth.signUp({ email, password, options: { emailRedirectTo: new URL(window.location.pathname, window.location.origin).toString() } })
+      ? await supabase.auth.signUp({ email, password, options: { emailRedirectTo: accountMailRedirect('signup') } })
       : await supabase.auth.signInWithPassword({ email, password });
     if (result.error) {
       showError($('#auth-error'), authErrorMessage(result.error));
       return;
     }
     if (signUp && !result.data.session) {
+      setAuthMode('login');
+      $('#auth-password').value = '';
       $('#auth-message').textContent = '確認メールを送信しました。メール内のリンクで登録を完了してください。届かない場合は迷惑メールを確認し、下の「確認メールを再送」をお試しください。';
       $('#auth-message').classList.remove('hidden');
       return;
@@ -1366,7 +1387,7 @@
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); $('#search-input').focus({preventScroll:true}); }
     });
     applyUrlFilters();
-    setAuthMode('signup');
+    setAuthMode(confirmationReturn || authLinkError ? 'login' : 'signup');
     if (!sharedListMode || recoveryMode) await initializeAuth();
     await loadSongsForCurrentUser();
   }
@@ -1908,7 +1929,7 @@
     authBusy = true; $('#auth-error').classList.add('hidden');
     $('#password-reset-button').disabled = true; $('#resend-confirmation-button').disabled = true;
     try {
-      const redirect = new URL(window.location.pathname, window.location.origin).toString();
+      const redirect = accountMailRedirect(kind);
       const { error } = kind === 'reset' ? await supabase.auth.resetPasswordForEmail(email, { redirectTo: redirect }) : await supabase.auth.resend({ type:'signup',email,options:{emailRedirectTo:redirect} });
       if (error) throw error;
       mailCooldown = Date.now() + 60000;

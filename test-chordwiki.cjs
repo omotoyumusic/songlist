@@ -11,14 +11,14 @@ for (const id of ['sort-mode','search-input','show-hidden','artist-filter','tag-
     showModal(){this.open=true;}, close(){this.open=false;}
   };
 }
-const window = {location:{hash:''}, matchMedia:()=>({matches:false}),localStorage:{}};
+const window = {location:{hash:'',search:'',pathname:'/songlist/',origin:'https://example.test'}, matchMedia:()=>({matches:false}),localStorage:{}};
 const clipboard = [];
 const navigator = {clipboard:{writeText:async text => clipboard.push(text)}};
 const context = vm.createContext({window,navigator,URL,URLSearchParams,crypto:webcrypto,structuredClone,console,document:{querySelector:key=>elements[key]}});
 for (const file of ['songlist-core.js','songlist-practice.js']) vm.runInContext(read(file),context);
 const script = read('app.js').replace('  start();\n})();', `  window.api = {
     chordWikiUrl, songRow, songCard, openWikiSettings, saveWikiLink, copyWikiLink, csvCell, csvToSongs,
-    switchListPreset, refreshWikiPreview, filteredSongs, sungKey, openOperationMenu, handleListAction, searchLinks,
+    switchListPreset, refreshWikiPreview, filteredSongs, sungKey, openOperationMenu, handleListAction, searchLinks, viewerUrl, applyUrlFilters,
     init(list) {
       songs=list; user={id:'owner'}; loadState='ready'; render=()=>{}; announce=()=>{}; updateDataUi=()=>{};
       drafts={ write(){},remove(){} }; persistSongs=async()=>true;
@@ -76,6 +76,14 @@ const evt={preventDefault(){}};
     elements['#search-input'].value='';
   }
   elements['#wiki-filter'].value=''; api.share(false); api.init([song]);
+  elements['#sort-mode'].value='artist';
+  assert.equal(new URL(api.viewerUrl('example')).searchParams.has('wiki'),false);
+  elements['#wiki-filter'].value='linked';
+  assert.equal(new URL(api.viewerUrl('example')).searchParams.get('wiki'),'linked');
+  window.location.search='?list=example&wiki=linked'; api.applyUrlFilters();
+  assert.equal(elements['#wiki-filter'].value,'linked');
+  window.location.search='?list=example&wiki=unexpected'; api.applyUrlFilters();
+  assert.equal(elements['#wiki-filter'].value,''); window.location.search='';
   console.log('PASS ChordWiki filter in owner and shared views combines with search and respects visibility');
   for (const row of [api.songRow(song),api.songCard(song)]) {
     assert.match(row,/data-action="wiki-settings" data-id="1".*quick-sung.*operation-menu"/);

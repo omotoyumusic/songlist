@@ -528,6 +528,7 @@
   }
 
   function render() {
+    $('#wiki-filter-share').classList.toggle('hidden', $('#wiki-filter').value !== 'linked' || !(sharedListMode || (personalView() && shareRecord?.enabled)));
     const scope = sharedListMode ? 'share:' + new URLSearchParams(window.location.search).get('list') : 'user:' + (user?.id || '');
     const filter = JSON.stringify([$('#search-input').value, $('#artist-filter').value, $('#practice-filter').value, $('#wiki-filter').value, $('#tag-filter').value, $('#sort-mode').value, $('#show-hidden').checked, mobileLayout.matches, artistView]);
     const position = renderedListScope === scope && renderedListFilter === filter ? captureListPosition() : null;
@@ -1408,6 +1409,27 @@
   function applyUrlFilters() {
     const params = new URLSearchParams(window.location.search);
     $('#search-input').value = params.get('q') || '';
+    $('#wiki-filter').value = params.get('wiki') === 'linked' ? 'linked' : '';
+  }
+
+  function syncSharedWikiFilter() {
+    if (!sharedListMode) return;
+    const url = new URL(window.location.href);
+    if ($('#wiki-filter').value === 'linked') url.searchParams.set('wiki', 'linked');
+    else url.searchParams.delete('wiki');
+    history.replaceState(history.state, '', url.toString());
+  }
+
+  async function copyFilteredViewerUrl() {
+    const id = sharedListMode ? new URLSearchParams(window.location.search).get('list') : shareRecord?.enabled && shareRecord.share_id;
+    if (!id) return;
+    const url = viewerUrl(id);
+    try { await navigator.clipboard.writeText(url); announce('絞り込みURLをコピーしました。'); }
+    catch (_) {
+      const field = $('#wiki-copy-url'); field.value = url;
+      const dialog = $('#wiki-copy-dialog'); if (!dialog.open) dialog.showModal();
+      field.focus({preventScroll:true}); field.select();
+    }
   }
 
   async function start() {
@@ -1424,7 +1446,7 @@
     setupPracticeEvents();
     setupKanaIndex();
     $('#empty-add').addEventListener('click', () => { if (personalView()) openSongDialog(null); });
-    const clearSearch = () => { $('#search-input').value = ''; $('#artist-filter').value = ''; $('#practice-filter').value = ''; $('#wiki-filter').value = ''; $('#tag-filter').value = ''; pageLimit = 100; render(); $('#search-input').focus({preventScroll:true}); };
+    const clearSearch = () => { $('#search-input').value = ''; $('#artist-filter').value = ''; $('#practice-filter').value = ''; $('#wiki-filter').value = ''; $('#tag-filter').value = ''; syncSharedWikiFilter(); pageLimit = 100; render(); $('#search-input').focus({preventScroll:true}); };
     $('#search-clear').addEventListener('click', clearSearch);
     $('#empty-clear').addEventListener('click', clearSearch);
     $('#search-input').addEventListener('keydown', (event) => { if (event.key === 'Escape') clearSearch(); });
@@ -1478,6 +1500,7 @@
     });
     $('#import-form').addEventListener('submit', processImport);
     $('#share-button').addEventListener('click', handleShare);
+    $('#wiki-filter-share').addEventListener('click', copyFilteredViewerUrl);
     $('#display-mode-toggle').addEventListener('click', () => {
       artistView = !artistView;
       try { window.localStorage.setItem('songlist-display:' + renderedListScope, artistView ? 'artist' : 'table'); } catch (_) {}
@@ -1579,6 +1602,7 @@
   }
   function updateDataUi() {
     const personal = personalView();
+    $('#wiki-filter-share').classList.toggle('hidden', $('#wiki-filter').value !== 'linked' || !(sharedListMode || (personal && shareRecord?.enabled)));
     const panel = $('#data-status');
     let message = '';
     if (loadState === 'loading') message = 'リストを読み込んでいます。完了するまで編集できません。';
@@ -2026,7 +2050,9 @@
   function viewerUrl(id) {
     const url = new URL(window.location.pathname, window.location.origin);
     const sort = $('#sort-mode').value;
-    url.searchParams.set('list', id); url.searchParams.set('sort', sort); return url.toString();
+    url.searchParams.set('list', id); url.searchParams.set('sort', sort);
+    if ($('#wiki-filter').value === 'linked') url.searchParams.set('wiki', 'linked');
+    return url.toString();
   }
   async function manageShare(action) {
     if (!personalView() || loadState !== 'ready' || dirty || saving) return;
@@ -2563,7 +2589,7 @@
     $('#history-edit-cancel').addEventListener('click',resetHistoryForm);
     $('#history-records').addEventListener('click',historyRecordAction);
     $('#practice-filter').addEventListener('change',() => { pageLimit=100; render(); });
-    $('#wiki-filter').addEventListener('change',() => { pageLimit=100; render(); });
+    $('#wiki-filter').addEventListener('change',() => { syncSharedWikiFilter(); pageLimit=100; render(); });
     $('#song-list').addEventListener('change',switchListPreset);
     $('#mobile-song-list').addEventListener('change',switchListPreset);
     $('#preset-rows').addEventListener('invalid',() => { $('#preset-editor').open = true; },true);

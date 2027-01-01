@@ -55,7 +55,7 @@
   let authMode = 'signup';
   let artistView = false;
   const collapsedArtists = new Set();
-  let sessionRevision = 0, sessionShareId = '', sessionSelected = new Set(), sessionBusy = false;
+  let sessionRevision = 0, sessionSelected = new Set(), sessionBusy = false;
 
   function escapeHtml(value) {
     return String(value == null ? '' : value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
@@ -416,27 +416,51 @@
     return match ? Number(match[1]) : null;
   }
 
+  const songSearchCache = new WeakMap();
+  const wikiFilterCache = new WeakMap();
+
+  function searchableFields(song, personal) {
+    const tags = songTags(song);
+    const inputs = [song.artist, song.artistKana, song.title, song.songKana, song.key, song.transpose, personal ? song.notes : '', ...tags];
+    const cached = songSearchCache.get(song);
+    if (cached && cached.inputs.length === inputs.length && cached.inputs.every((value, index) => value === inputs[index])) return cached.fields;
+    const values = [song.artist, song.artistKana, song.title, song.songKana, song.key, sungKey(song), ...tags];
+    if (personal) values.push(song.notes);
+    const fields = values.map((value) => normalizeReading(value).toLocaleLowerCase('ja'));
+    songSearchCache.set(song, { inputs, fields });
+    return fields;
+  }
+
+  function hasWikiLink(song) {
+    const url = song.extra?.chordWikiUrl;
+    const cached = wikiFilterCache.get(song);
+    if (cached && cached.url === url) return cached.valid;
+    const valid = Boolean(chordWikiUrl(url));
+    wikiFilterCache.set(song, { url, valid });
+    return valid;
+  }
+
   function filteredSongs() {
     const query = $('#search-input').value;
     const rowNumber = searchRowNumber(query);
     const terms = rowNumber === null ? normalizeReading(query).toLocaleLowerCase('ja').split(/\s+/u).filter(Boolean) : [];
-    const showHidden = personalView() && $('#show-hidden').checked;
+    const personal = personalView();
+    const showHidden = personal && $('#show-hidden').checked;
     const artistFilter = $('#artist-filter').value;
     const tagFilter = $('#tag-filter').value;
+    const practiceFilter = $('#practice-filter').value;
+    const wikiOnly = $('#wiki-filter').value === 'linked';
+    const cutoff = practiceFilter === 'recent' ? dateBefore(30) : practiceFilter === 'older' ? dateBefore(90) : '';
     const list = songs.filter((song) => {
+      if (!song.visible && !showHidden) return false;
       if (artistFilter && song.artist !== artistFilter) return false;
       if (tagFilter && !songTags(song).includes(tagFilter)) return false;
-      const practiceFilter = $('#practice-filter').value;
       if (practiceFilter === 'never' && song.lastSung) return false;
-      if (practiceFilter === 'recent' && (!song.lastSung || song.lastSung < dateBefore(30))) return false;
-      if (practiceFilter === 'older' && song.lastSung && song.lastSung >= dateBefore(90)) return false;
-      if ($('#wiki-filter').value === 'linked' && !wikiDestination(song)) return false;
-      if (!song.visible && !showHidden) return false;
+      if (practiceFilter === 'recent' && (!song.lastSung || song.lastSung < cutoff)) return false;
+      if (practiceFilter === 'older' && song.lastSung && song.lastSung >= cutoff) return false;
+      if (wikiOnly && !hasWikiLink(song)) return false;
       if (!terms.length) return true;
-      const searchable = [song.artist, song.artistKana, song.title, song.songKana, song.key, sungKey(song)];
-      searchable.push(...songTags(song));
-      if (personalView()) searchable.push(song.notes);
-      const fields = searchable.map((value) => normalizeReading(value).toLocaleLowerCase('ja'));
+      const fields = searchableFields(song, personal);
       return terms.every((term) => fields.some((value) => value.includes(term)));
     });
     const sorted = sortSongs(list);
@@ -1974,7 +1998,6 @@
       if (user?.id !== owner || !personalView()) return;
       loaded = true;
       sessionRevision = data?.revision || 0;
-      sessionShareId = data?.share_id || '';
       const available = new Set(songs.map((song) => song.id));
       sessionSelected = new Set((data?.song_ids || []).filter((id) => available.has(id)));
       for (const id of queuedSongs) if (available.has(id)) sessionSelected.add(id);
@@ -2007,7 +2030,6 @@
       if (user?.id !== owner) return;
       if (!data?.ok) throw new Error('conflict');
       sessionRevision = data.revision;
-      sessionShareId = data.share_id;
       queuedSongs.clear();
       syncSessionQueue();
       $('#session-notice').textContent = '変更を保存しました。閲覧画面を更新すると反映されます。';

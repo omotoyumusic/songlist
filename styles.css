@@ -385,7 +385,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .history-entry h3 { color: hsl(calc(141.82 + var(--theme-hue-shift, 0)) clamp(0%, calc(30.99% * var(--theme-saturation, 1)), 100%) 27.84%); font-size: 16px; }
 .history-modal > form > .subtle, #history-legacy-note { line-height: 1.8; }
 @media (max-width: 700px) {
-  .toolbar-filters .practice-filter { flex: 1 0 100%; }
+  .toolbar-filters .practice-filter, .toolbar-filters .wiki-filter { flex: 1 0 calc(50% - 3px); }
   .practice-filter select { font-size: 13px; }
   .card-details .preset-switcher { margin-top: 12px; }
   .card-details .preset-switcher select { max-width: none; min-height: 44px; padding: 8px; font-size: 16px; }

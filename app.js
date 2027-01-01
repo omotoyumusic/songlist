@@ -1023,6 +1023,13 @@
       ? 'アカウントを作成して、歌いたい曲やキーを自分専用のリストに保存しましょう。'
       : 'ログインすると、あなた専用のソングリストを開けます。';
     $('#auth-password').autocomplete = isSignup ? 'new-password' : 'current-password';
+    $('#auth-confirm-field').classList.toggle('hidden', !isSignup);
+    $('#auth-password-confirm').disabled = !isSignup;
+    $('#auth-password-confirm').required = isSignup;
+    $('#auth-password-confirm').value = '';
+    $('#auth-password-visible').checked = false;
+    $('#auth-password').type = 'password';
+    $('#auth-password-confirm').type = 'password';
     $('#auth-submit-button').textContent = isSignup ? '無料で新規登録' : 'ログイン';
     $('#auth-switch-prompt').textContent = isSignup ? 'すでにアカウントをお持ちですか？' : '初めてご利用ですか？';
     $('#auth-mode-toggle').textContent = isSignup ? 'ログイン' : '新規登録';
@@ -1048,6 +1055,11 @@
     const email = $('#auth-email').value.trim();
     const password = $('#auth-password').value;
     if (!$('#auth-form').reportValidity()) return;
+    if (signUp && password !== $('#auth-password-confirm').value) {
+      showError($('#auth-error'), '確認用パスワードが一致しません。');
+      $('#auth-password-confirm').focus();
+      return;
+    }
     if (authBusy) return;
     authBusy = true; $('#auth-submit-button').disabled = true;
     try {
@@ -1444,6 +1456,11 @@
     $('#theme-reset').addEventListener('click', () => { $('#main-color').value = defaultMainColor; });
     $('#delete-account-button').addEventListener('click', deleteAccount);
     $('#auth-form').addEventListener('submit', (event) => authSubmit(event));
+    $('#auth-password-visible').addEventListener('change', (event) => {
+      const type = event.target.checked ? 'text' : 'password';
+      $('#auth-password').type = type;
+      $('#auth-password-confirm').type = type;
+    });
     $('#auth-mode-toggle').addEventListener('click', () => setAuthMode(authMode === 'signup' ? 'login' : 'signup'));
     $('#export-button').addEventListener('click', exportCsv);
     $('#import-button').addEventListener('click', () => $('#import-file').click());

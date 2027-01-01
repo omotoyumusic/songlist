@@ -12,11 +12,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=session-auto-26">
+  <link rel="stylesheet" href="styles.css?v=auth-confirm-27">
   <script src="config.js"></script>
   <script defer src="songlist-core.js?v=wiki-key-16"></script>
   <script defer src="songlist-practice.js?v=20261024-history-time-1"></script>
-  <script defer src="app.js?v=session-auto-26"></script>
+  <script defer src="app.js?v=auth-confirm-27"></script>
 </head>
 <body>
   <header class="topbar">
@@ -41,6 +41,8 @@
       <form id="auth-form" class="auth-gate-form" novalidate>
         <label class="field"><span>メールアドレス</span><input id="auth-email" type="email" required autocomplete="email" placeholder="you@example.com"></label>
         <label class="field"><span>パスワード</span><input id="auth-password" type="password" required minlength="6" autocomplete="new-password" placeholder="6文字以上"></label>
+        <label id="auth-confirm-field" class="field"><span>パスワード（確認）</span><input id="auth-password-confirm" type="password" required minlength="6" autocomplete="new-password" placeholder="もう一度入力"></label>
+        <label class="auth-password-visibility"><input id="auth-password-visible" type="checkbox" aria-controls="auth-password auth-password-confirm"> パスワードを表示</label>
         <div id="auth-error" class="form-error hidden" role="alert"></div>
         <div id="auth-message" class="auth-message hidden" role="status"></div>
         <button id="auth-submit-button" class="button button-green auth-submit" type="submit">無料で新規登録</button>

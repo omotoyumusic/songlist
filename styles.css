@@ -123,6 +123,8 @@ h1, h2, p { margin-top: 0; }
 .auth-gate-form { display: flex; flex-direction: column; gap: 15px; }
 .auth-gate-form .field { gap: 8px; }
 .auth-gate-form .field input { min-height: 44px; font-size: 12px; }
+.auth-password-visibility { display: flex; align-items: center; gap: 8px; color: var(--green-800); font-size: 12px; cursor: pointer; }
+.auth-password-visibility input { width: 18px; height: 18px; accent-color: var(--green-700); }
 .auth-submit { width: 100%; min-height: 46px; margin-top: 3px; font-size: 12px; }
 .auth-switch { margin: 20px 0 0; color: hsl(calc(141.43 + var(--theme-hue-shift, 0)) clamp(0%, calc(5.93% * var(--theme-saturation, 1)), 100%) 53.73%); text-align: center; font-size: 10px; }
 .auth-switch button { padding: 0; border: 0; color: var(--green-700); background: transparent; font-size: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }

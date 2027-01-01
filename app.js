@@ -528,7 +528,6 @@
   }
 
   function render() {
-    $('#wiki-filter-share').classList.toggle('hidden', $('#wiki-filter').value !== 'linked' || !(sharedListMode || (personalView() && shareRecord?.enabled)));
     const scope = sharedListMode ? 'share:' + new URLSearchParams(window.location.search).get('list') : 'user:' + (user?.id || '');
     const filter = JSON.stringify([$('#search-input').value, $('#artist-filter').value, $('#practice-filter').value, $('#wiki-filter').value, $('#tag-filter').value, $('#sort-mode').value, $('#show-hidden').checked, mobileLayout.matches, artistView]);
     const position = renderedListScope === scope && renderedListFilter === filter ? captureListPosition() : null;
@@ -1420,18 +1419,6 @@
     history.replaceState(history.state, '', url.toString());
   }
 
-  async function copyFilteredViewerUrl() {
-    const id = sharedListMode ? new URLSearchParams(window.location.search).get('list') : shareRecord?.enabled && shareRecord.share_id;
-    if (!id) return;
-    const url = viewerUrl(id);
-    try { await navigator.clipboard.writeText(url); announce('絞り込みURLをコピーしました。'); }
-    catch (_) {
-      const field = $('#wiki-copy-url'); field.value = url;
-      const dialog = $('#wiki-copy-dialog'); if (!dialog.open) dialog.showModal();
-      field.focus({preventScroll:true}); field.select();
-    }
-  }
-
   async function start() {
     $('#footer-year').textContent = String(new Date().getFullYear());
     fillKeySelect($('#song-key'), '');
@@ -1500,7 +1487,6 @@
     });
     $('#import-form').addEventListener('submit', processImport);
     $('#share-button').addEventListener('click', handleShare);
-    $('#wiki-filter-share').addEventListener('click', copyFilteredViewerUrl);
     $('#display-mode-toggle').addEventListener('click', () => {
       artistView = !artistView;
       try { window.localStorage.setItem('songlist-display:' + renderedListScope, artistView ? 'artist' : 'table'); } catch (_) {}
@@ -1602,7 +1588,6 @@
   }
   function updateDataUi() {
     const personal = personalView();
-    $('#wiki-filter-share').classList.toggle('hidden', $('#wiki-filter').value !== 'linked' || !(sharedListMode || (personal && shareRecord?.enabled)));
     const panel = $('#data-status');
     let message = '';
     if (loadState === 'loading') message = 'リストを読み込んでいます。完了するまで編集できません。';
@@ -2041,7 +2026,10 @@
 
   function updateShareDialog() {
     $('#share-state').textContent = shareRecord?.enabled ? '共有中' : '共有停止中';
-    $('#share-description').textContent = '「表示する」が有効な ' + songs.filter((s) => s.visible).length + ' 曲とそのタグ・ChordWikiリンク、表示名、歌唱回数、月ごとの歌唱回数を共有します。最後に歌った日以外の歌唱日・備考・非表示曲は共有しません。リンクを知る人はログインせずに閲覧・検索できます。';
+    const filterDescription = $('#wiki-filter').value === 'linked'
+      ? '共有URLを開くと、最初は「ChordWiki直リンクあり」で絞り込んで表示します。閲覧者は絞り込みを解除して、ほかの表示中の曲も閲覧できます。'
+      : '共有URLを開くと、ChordWikiの絞り込みなしで表示します。';
+    $('#share-description').textContent = filterDescription + ' 歌唱記録・アーティスト・タグ・検索語の絞り込みはURLに含まれません。共有対象は「表示する」が有効な ' + songs.filter((s) => s.visible).length + ' 曲とそのタグ・ChordWikiリンク、表示名、歌唱回数、月ごとの歌唱回数です。最後に歌った日以外の歌唱日・備考・非表示曲は共有しません。リンクを知る人はログインせずに閲覧・検索できます。';
     $('#share-enable').textContent = shareRecord?.enabled ? '表示名を保存してURLをコピー' : '共有を開始してURLをコピー';
     $('#share-stop').disabled = !shareRecord?.enabled;
     $('#share-rotate').disabled = !shareRecord;

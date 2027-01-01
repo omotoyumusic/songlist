@@ -16,7 +16,7 @@
   <script src="config.js"></script>
   <script defer src="songlist-core.js?v=wiki-key-16"></script>
   <script defer src="songlist-practice.js?v=20261024-history-time-1"></script>
-  <script defer src="app.js?v=wiki-filter-28"></script>
+  <script defer src="app.js?v=wiki-filter-29"></script>
 </head>
 <body>
   <header class="topbar">
@@ -112,7 +112,8 @@
       <div class="toolbar">
         <div class="search-box"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="search-input" type="search" aria-label="番号・アーティスト名・曲名・タグで検索" aria-describedby="search-help" placeholder="番号・曲名・アーティストで検索" autocomplete="off"><button id="search-clear" class="search-clear hidden" type="button" aria-label="検索をクリア" title="検索をクリア（Esc）">×</button><kbd>⌘ K</kbd></div>
         <div class="toolbar-filters">
-          <label class="select-wrap practice-filter"><span class="sr-only">歌唱記録・ChordWikiで絞り込み</span><select id="practice-filter"><option value="">すべての歌唱記録</option><option value="recent">最近30日以内に歌った</option><option value="older">90日以上歌っていない・未記録</option><option value="never">歌唱日が未記録</option><option value="wiki">ChordWiki直リンクあり</option></select></label>
+          <label class="select-wrap practice-filter"><span class="sr-only">歌唱記録で絞り込み</span><select id="practice-filter"><option value="">すべての歌唱記録</option><option value="recent">最近30日以内に歌った</option><option value="older">90日以上歌っていない・未記録</option><option value="never">歌唱日が未記録</option></select></label>
+          <label class="select-wrap"><span class="sr-only">ChordWikiで絞り込み</span><select id="wiki-filter"><option value="">ChordWiki：すべて</option><option value="linked">ChordWiki直リンクあり</option></select></label>
           <label class="select-wrap artist-filter"><span class="sr-only">アーティストで絞り込み</span><select id="artist-filter" aria-label="アーティストで絞り込み"><option value="">全アーティスト</option></select></label>
           <label class="select-wrap"><span class="sr-only">タグで絞り込み</span><select id="tag-filter" aria-label="タグで絞り込み"><option value="">全タグ</option></select></label>
           <label class="select-wrap"><span class="sr-only">並び順</span><select id="sort-mode"><option value="artist">アーティスト順</option><option value="title">曲名順</option><option value="recent">最後に歌った順</option><option id="sort-count-option" value="count">歌唱回数が多い順</option></select><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></label>

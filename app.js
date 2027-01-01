@@ -430,7 +430,7 @@
       if (practiceFilter === 'never' && song.lastSung) return false;
       if (practiceFilter === 'recent' && (!song.lastSung || song.lastSung < dateBefore(30))) return false;
       if (practiceFilter === 'older' && song.lastSung && song.lastSung >= dateBefore(90)) return false;
-      if (practiceFilter === 'wiki' && !wikiDestination(song)) return false;
+      if ($('#wiki-filter').value === 'linked' && !wikiDestination(song)) return false;
       if (!song.visible && !showHidden) return false;
       if (!terms.length) return true;
       const searchable = [song.artist, song.artistKana, song.title, song.songKana, song.key, sungKey(song)];
@@ -529,7 +529,7 @@
 
   function render() {
     const scope = sharedListMode ? 'share:' + new URLSearchParams(window.location.search).get('list') : 'user:' + (user?.id || '');
-    const filter = JSON.stringify([$('#search-input').value, $('#artist-filter').value, $('#practice-filter').value, $('#tag-filter').value, $('#sort-mode').value, $('#show-hidden').checked, mobileLayout.matches, artistView]);
+    const filter = JSON.stringify([$('#search-input').value, $('#artist-filter').value, $('#practice-filter').value, $('#wiki-filter').value, $('#tag-filter').value, $('#sort-mode').value, $('#show-hidden').checked, mobileLayout.matches, artistView]);
     const position = renderedListScope === scope && renderedListFilter === filter ? captureListPosition() : null;
     renderedListFilter = filter;
     updateSessionQueue();
@@ -565,7 +565,7 @@
     const artistCount = new Set(countScope.map((song) => song.artist)).size;
     $('#artist-count').textContent = artistCount.toLocaleString('ja-JP');
     $('#song-count').textContent = countScope.length.toLocaleString('ja-JP');
-    const isFiltered = Boolean($('#search-input').value.trim() || $('#artist-filter').value || $('#practice-filter').value || $('#tag-filter').value);
+    const isFiltered = Boolean($('#search-input').value.trim() || $('#artist-filter').value || $('#practice-filter').value || $('#wiki-filter').value || $('#tag-filter').value);
     $('#search-clear').classList.toggle('hidden', !isFiltered);
     $('#result-count').textContent = isFiltered ? '検索結果 ' + list.length.toLocaleString('ja-JP') + ' 曲' : '全 ' + list.length.toLocaleString('ja-JP') + ' 曲';
     $('.sort-note').innerHTML = '<span class="sort-symbol">↕</span> ' + ({ artist: 'アーティスト五十音順', title: '曲名五十音順', recent: '最後に歌った日順', count: '歌唱回数が多い順' }[$('#sort-mode').value] || 'アーティスト五十音順');
@@ -1424,7 +1424,7 @@
     setupPracticeEvents();
     setupKanaIndex();
     $('#empty-add').addEventListener('click', () => { if (personalView()) openSongDialog(null); });
-    const clearSearch = () => { $('#search-input').value = ''; $('#artist-filter').value = ''; $('#practice-filter').value = ''; $('#tag-filter').value = ''; pageLimit = 100; render(); $('#search-input').focus({preventScroll:true}); };
+    const clearSearch = () => { $('#search-input').value = ''; $('#artist-filter').value = ''; $('#practice-filter').value = ''; $('#wiki-filter').value = ''; $('#tag-filter').value = ''; pageLimit = 100; render(); $('#search-input').focus({preventScroll:true}); };
     $('#search-clear').addEventListener('click', clearSearch);
     $('#empty-clear').addEventListener('click', clearSearch);
     $('#search-input').addEventListener('keydown', (event) => { if (event.key === 'Escape') clearSearch(); });
@@ -2563,6 +2563,7 @@
     $('#history-edit-cancel').addEventListener('click',resetHistoryForm);
     $('#history-records').addEventListener('click',historyRecordAction);
     $('#practice-filter').addEventListener('change',() => { pageLimit=100; render(); });
+    $('#wiki-filter').addEventListener('change',() => { pageLimit=100; render(); });
     $('#song-list').addEventListener('change',switchListPreset);
     $('#mobile-song-list').addEventListener('change',switchListPreset);
     $('#preset-rows').addEventListener('invalid',() => { $('#preset-editor').open = true; },true);

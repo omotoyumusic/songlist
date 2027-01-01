@@ -4,7 +4,7 @@ const {webcrypto} = require('node:crypto');
 const vm = require('node:vm');
 const read = file => readFileSync(__dirname + '/' + file, 'utf8');
 const elements = {};
-for (const id of ['sort-mode','search-input','show-hidden','artist-filter','tag-filter','practice-filter','wiki-dialog','wiki-url','wiki-form','wiki-preview','wiki-error','wiki-remove','wiki-song-name','wiki-copy-dialog','wiki-copy-url','operation-items','operation-song-name','operation-dialog']) {
+for (const id of ['sort-mode','search-input','show-hidden','artist-filter','tag-filter','practice-filter','wiki-filter','wiki-dialog','wiki-url','wiki-form','wiki-preview','wiki-error','wiki-remove','wiki-song-name','wiki-copy-dialog','wiki-copy-url','operation-items','operation-song-name','operation-dialog']) {
   elements['#'+id] = {
     id, dataset:{}, classList:{add(){},remove(){},toggle(){}}, value:'',
     removeAttribute(k) { delete this[k]; }, focus(){}, select(){this.selected=true;},
@@ -64,13 +64,18 @@ const evt={preventDefault(){}};
   const hidden = {...linked,id:'hidden',visible:false};
   for (const shared of [false,true]) {
     api.init([song,linked,invalid,hidden]); api.share(shared);
-    elements['#practice-filter'].value='wiki';
+    elements['#wiki-filter'].value='linked';
     assert.deepEqual(Array.from(api.filteredSongs(),s=>s.id),['linked']);
+    elements['#practice-filter'].value='never';
+    assert.deepEqual(Array.from(api.filteredSongs(),s=>s.id),['linked']);
+    elements['#practice-filter'].value='recent';
+    assert.equal(api.filteredSongs().length,0);
+    elements['#practice-filter'].value='';
     elements['#search-input'].value='一致しない';
     assert.equal(api.filteredSongs().length,0);
     elements['#search-input'].value='';
   }
-  elements['#practice-filter'].value=''; api.share(false); api.init([song]);
+  elements['#wiki-filter'].value=''; api.share(false); api.init([song]);
   console.log('PASS ChordWiki filter in owner and shared views combines with search and respects visibility');
   for (const row of [api.songRow(song),api.songCard(song)]) {
     assert.match(row,/data-action="wiki-settings" data-id="1".*quick-sung.*operation-menu"/);

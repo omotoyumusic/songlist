@@ -59,6 +59,19 @@ const evt={preventDefault(){}};
   assert.equal(api.chordWikiUrl('https://ja.chordwiki.org/wiki.cgi?c=view&p=test'),'https://ja.chordwiki.org/wiki.cgi?c=view&p=test');
   for (const url of ['https://ja.chordwiki.org/','https://ja.chordwiki.org/wiki/','javascript:alert(1)','https://ja.chordwiki.org.fake.example/wiki/test','https://bad.example@ja.chordwiki.org/wiki/test','https://ja.chordwiki.org@bad.example/wiki/test','https://ja.chordwiki.org:3333/wiki/test','https://ja.chordwiki.org/wiki/../login',href.repeat(120),null,{}]) assert.equal(api.chordWikiUrl(url),'');
   console.log('PASS ChordWiki domain, Japanese characters, query and fragment validation');
+  const linked = {...song,id:'linked',extra:{chordWikiUrl:plain}};
+  const invalid = {...song,id:'invalid',extra:{chordWikiUrl:'https://example.org/wiki/test'}};
+  const hidden = {...linked,id:'hidden',visible:false};
+  for (const shared of [false,true]) {
+    api.init([song,linked,invalid,hidden]); api.share(shared);
+    elements['#practice-filter'].value='wiki';
+    assert.deepEqual(Array.from(api.filteredSongs(),s=>s.id),['linked']);
+    elements['#search-input'].value='一致しない';
+    assert.equal(api.filteredSongs().length,0);
+    elements['#search-input'].value='';
+  }
+  elements['#practice-filter'].value=''; api.share(false); api.init([song]);
+  console.log('PASS ChordWiki filter in owner and shared views combines with search and respects visibility');
   for (const row of [api.songRow(song),api.songCard(song)]) {
     assert.match(row,/data-action="wiki-settings" data-id="1".*quick-sung.*operation-menu"/);
     assert.doesNotMatch(row,/data-wiki-link/);

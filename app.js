@@ -426,10 +426,11 @@
     const list = songs.filter((song) => {
       if (artistFilter && song.artist !== artistFilter) return false;
       if (tagFilter && !songTags(song).includes(tagFilter)) return false;
-        const practiceFilter = $('#practice-filter').value;
-        if (practiceFilter === 'never' && song.lastSung) return false;
-        if (practiceFilter === 'recent' && (!song.lastSung || song.lastSung < dateBefore(30))) return false;
-        if (practiceFilter === 'older' && song.lastSung && song.lastSung >= dateBefore(90)) return false;
+      const practiceFilter = $('#practice-filter').value;
+      if (practiceFilter === 'never' && song.lastSung) return false;
+      if (practiceFilter === 'recent' && (!song.lastSung || song.lastSung < dateBefore(30))) return false;
+      if (practiceFilter === 'older' && song.lastSung && song.lastSung >= dateBefore(90)) return false;
+      if (practiceFilter === 'wiki' && !wikiDestination(song)) return false;
       if (!song.visible && !showHidden) return false;
       if (!terms.length) return true;
       const searchable = [song.artist, song.artistKana, song.title, song.songKana, song.key, sungKey(song)];
